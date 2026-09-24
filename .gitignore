@@ -38,3 +38,4 @@ sdkconfig.x4pro
 flake.*
 /.direnv
 /.envrc
+/test/.cache/clangd/index
