@@ -37,7 +37,6 @@ enum class SettingAction {
   ControlsSide,
   ControlsTouch,
   About,
-  FlashcardSettings,
 };
 
 struct SettingInfo {
