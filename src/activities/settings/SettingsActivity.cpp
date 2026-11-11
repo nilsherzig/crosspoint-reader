@@ -40,6 +40,7 @@
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#include "util/DictionaryRegistry.h"
 #include "util/PluginEvents.h"
 
 namespace fui = freeink::ui;
@@ -116,12 +117,11 @@ void SettingsActivity::rebuildSettings() {
   // reader activity ran — otherwise the font-family picker shows stale list.
   sdFontSystem.refreshIfDirty();
 
-  // Rescan /dictionaries on every rebuild to pick up dictionaries copied to the
-  // SD card since the last visit. Only the Reader section shows the row.
-  std::vector<DictionaryEntry> dictionaries;
-  if (section == SettingsSection::Reader) DictionaryRegistry::discover(dictionaries);
+  // Count on every rebuild to pick up dictionaries copied to the SD card since
+  // the last visit. Only the Reader section shows vocabulary history.
+  const bool hasDictionary = section == SettingsSection::Reader && DictionaryRegistry::count(1) > 0;
 
-  auto all = getSettingsList(&sdFontSystem.registry(), &dictionaries);
+  auto all = getSettingsList(&sdFontSystem.registry(), hasDictionary);
 
   const auto include = [this](const SettingInfo& setting) {
     return sectionFor(setting) == section && showOnDevice(setting) &&

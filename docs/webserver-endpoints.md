@@ -243,7 +243,7 @@ Unknown keys are ignored. A plugin that needs one or two settings should use it
 instead of reading the whole list.
 
 ```bash
-curl 'http://crosspoint.local/api/settings?keys=koServerUrl,dictionaryName'
+curl 'http://crosspoint.local/api/settings?keys=koServerUrl,koUsername'
 ```
 
 Example item:
@@ -262,8 +262,8 @@ Example item:
 `value` is always an index into `options`, never the option's text. The
 `fontSize` options depend on the selected family. A `.cpfont` family installed
 at 10/12/14 pt offers those three sizes. TTF/OTF/TTC families offer the
-standard 12/14/16/18 pt sizes. The `fontFamily` and `dictionaryName` options
-also depend on the SD card contents.
+standard 12/14/16/18 pt sizes. The `fontFamily` options also depend on the SD
+card contents.
 
 Types:
 

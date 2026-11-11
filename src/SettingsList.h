@@ -20,7 +20,6 @@
 #include "ReaderLineSpacing.h"
 #include "activities/settings/SettingsActivity.h"
 #include "components/UITheme.h"
-#include "util/DictionaryRegistry.h"
 #include "util/SlideSwitch.h"
 
 // Build the font family setting dynamically. When registry is non-null, SD card fonts
@@ -116,50 +115,6 @@ inline SettingInfo buildFontSizeSetting(const SdCardFontRegistry* registry) {
 
   s.valueSetter = [sizes](uint8_t v) {
     if (v < sizes.size()) SETTINGS.fontPointSize = sizes[v];
-  };
-
-  return s;
-}
-
-inline constexpr char DICTIONARY_SETTING_KEY[] = "dictionaryName";
-
-// Build the dictionary selection setting dynamically from the folders discovered
-// under /dictionaries. "None" plus one option per dictionary; the selected folder
-// name persists in SETTINGS.dictionaryName (saved/loaded manually in
-// CrossPointSettings::toJson/fromJson — the generic loop skips dynamic entries).
-inline SettingInfo buildDictionarySetting(const std::vector<DictionaryEntry>& dictionaries) {
-  std::vector<std::string> folderNames;
-  folderNames.reserve(dictionaries.size());
-  std::transform(dictionaries.begin(), dictionaries.end(), std::back_inserter(folderNames),
-                 [](const DictionaryEntry& d) { return d.name; });
-
-  SettingInfo s;
-  s.nameId = StrId::STR_DICTIONARY;
-  s.key = DICTIONARY_SETTING_KEY;  // web settings API; persisted by name, not by the generic loop
-  s.type = SettingType::ENUM;
-  s.enumStringValues.reserve(folderNames.size() + 1);
-  s.enumStringValues.push_back(I18N.get(StrId::STR_NONE_OPT));
-  s.enumStringValues.insert(s.enumStringValues.end(), folderNames.begin(), folderNames.end());
-  s.category = StrId::STR_CAT_READER;
-
-  s.valueGetter = [folderNames]() -> uint8_t {
-    for (size_t i = 0; i < folderNames.size(); i++) {
-      // Compare within the settings field capacity: an over-long folder name is
-      // stored truncated, and must still match its list entry.
-      if (strncmp(folderNames[i].c_str(), SETTINGS.dictionaryName, sizeof(SETTINGS.dictionaryName) - 1) == 0) {
-        return static_cast<uint8_t>(i + 1);
-      }
-    }
-    return 0;  // "None", also when the stored folder no longer exists
-  };
-
-  s.valueSetter = [folderNames](uint8_t v) {
-    if (v == 0 || v > folderNames.size()) {
-      SETTINGS.dictionaryName[0] = '\0';
-      return;
-    }
-    strncpy(SETTINGS.dictionaryName, folderNames[v - 1].c_str(), sizeof(SETTINGS.dictionaryName) - 1);
-    SETTINGS.dictionaryName[sizeof(SETTINGS.dictionaryName) - 1] = '\0';
   };
 
   return s;
@@ -348,39 +303,27 @@ inline void buildFontOptions(SettingInfo& s, const SdCardFontRegistry* registry)
 // callers that need not hold the whole list in memory. Entries whose key
 // wants(key) rejects are skipped before their options are built; wants gets
 // nullptr for entries without a key (actions). The visited entry is valid only
-// during the callback; move from it to keep it.
+// during the callback; move from it to keep it. Vocabulary history is shown only
+// when hasDictionary is true.
 template <typename Wants, typename Visit>
-void forEachSetting(const SdCardFontRegistry* registry, const std::vector<DictionaryEntry>* dictionaries, Wants wants,
-                    Visit visit) {
-  bool dictionaryPending = dictionaries && !dictionaries->empty();
-  const auto visitDictionary = [&] {
-    dictionaryPending = false;
-    if (!wants(DICTIONARY_SETTING_KEY)) return;
-    SettingInfo s = buildDictionarySetting(*dictionaries);
-    visit(s);
-  };
+void forEachSetting(const SdCardFontRegistry* registry, const bool hasDictionary, Wants wants, Visit visit) {
   auto each = [&](SettingInfo& s) {
     if (isHiddenOnDevice(s)) return;
-    if (s.valuePtr == &CrossPointSettings::vocabularyHistoryEnabled) {
-      if (!dictionaryPending) return;
-      visitDictionary();
-    }
-    if (dictionaryPending && s.category == StrId::STR_CAT_CONTROLS) visitDictionary();
+    if (!hasDictionary && s.valuePtr == &CrossPointSettings::vocabularyHistoryEnabled) return;
     if (!wants(s.key)) return;
     buildFontOptions(s, registry);
     visit(s);
   };
   forEachBaseSetting(each);
-  if (dictionaryPending) visitDictionary();
 }
 
-// UI callers own the list for runtime filtering and font/dictionary options.
+// UI callers own the list for runtime filtering and font options.
 inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* registry = nullptr,
-                                                const std::vector<DictionaryEntry>* dictionaries = nullptr) {
+                                                const bool hasDictionary = false) {
   std::vector<SettingInfo> v;
-  // Room for every base entry and the dictionary, so the list never reallocates.
-  v.reserve(countBaseSettings() + (dictionaries && !dictionaries->empty() ? 1 : 0));
+  // Room for every base entry, so the list never reallocates.
+  v.reserve(countBaseSettings());
   forEachSetting(
-      registry, dictionaries, [](const char*) { return true; }, [&v](SettingInfo& s) { v.push_back(std::move(s)); });
+      registry, hasDictionary, [](const char*) { return true; }, [&v](SettingInfo& s) { v.push_back(std::move(s)); });
   return v;
 }
