@@ -27,8 +27,7 @@ when changing a screen.
 - Global Home/Back/control-center gestures and header Back taps have shared
   routing. Reader overlays/end-of-book menus consume input before page turns.
   Reuse these owners instead of per-screen gesture or coordinate handlers.
-- Cover-grid themes and vector fonts require PSRAM capability; other boards
-  retain supported list themes and `.cpfont` fonts.
+- Cover-grid themes and vector fonts require PSRAM, which the X4 Pro has.
 
 ### Logical Button Mapping
 

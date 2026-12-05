@@ -1,6 +1,6 @@
 ---
 name: firmware-handoff
-description: Final checks and human handoff for completed firmware/build changes. Use after implementation and self-review; excludes read-only audits and reviewer tasks.
+description: Review with four independent reviewers and human handoff for a firmware/build change. Use only when the human asks for this review; excludes read-only audits and reviewer tasks.
 ---
 
 # Firmware handoff
@@ -97,9 +97,8 @@ does not establish understanding and ownership.
 
 Give applicable hardware steps with expected results and likely failure signs,
 including orientations, resources, and caches when affected. Hardware testing is
-the human's responsibility and must happen before a PR is opened. Never claim
-hardware verification yourself. Publication follows the root guide's human
-ownership policy and the [Git rule](../../rules/git-workflow.md).
+the human's responsibility. Never claim hardware verification yourself.
+Commits and pushes follow the [Git rule](../../rules/git-workflow.md).
 
 **Done when:** checks and independent reviews cover the final change, no verified
 finding remains, and explicit human acceptance covers the described behavior,

@@ -30,7 +30,7 @@ Trace callers and existing helpers before adding interfaces or callbacks.
 Reuse `ButtonNavigator` / `UiAppHost` when appropriate; a new abstraction must
 own a real contract or hide a demonstrated implementation choice.
 
-### ESP32-C3 Platform Pitfalls
+### Platform Pitfalls
 
 #### `std::string_view` and Null Termination
 

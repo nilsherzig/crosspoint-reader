@@ -22,13 +22,13 @@ Base claims on repository evidence: cite the paths and line numbers that justify
 
 First inspect the relevant code and current behavior to establish whether a change is needed, and check existing mechanisms before adding an API, setting, task, or persistent state.
 
-Use the table to find guidance for the decisions being changed. Read relevant sections, not every file associated with a touched subsystem. The rules were written upstream for the ESP32-C3 baseline (about 380 KB RAM, no PSRAM); on the X4 Pro their memory and flash limits are advice, their correctness rules still apply.
+Use the table to find guidance for the decisions being changed. Read relevant sections, not every file associated with a touched subsystem. The rules describe this fork and the X4 Pro. If a rule or skill contradicts this guide, this guide wins; correct the rule in the same change.
 
 | Decision being changed | Relevant guidance |
 | --- | --- |
 | Routine builds or host setup | [existing environment](.agents/rules/environment.md#build-in-an-existing-environment) |
 | Personal build flags or ports | [local overrides](.agents/rules/environment.md#platformiolocalini-personal-overrides) |
-| Allocation size/failure, buffer or cache lifetime, hot-path containers, or hardware limits | [hardware-resources.md](.agents/rules/hardware-resources.md); use `heap-discipline` for allocation decisions |
+| Allocation size/failure, buffer or cache lifetime, hot-path containers, or device hardware | [hardware-resources.md](.agents/rules/hardware-resources.md); use `heap-discipline` for allocation decisions |
 | Optional features in shared code, new struct fields or template code, device-specific code, or SDK bumps | [flash size](.agents/rules/hardware-resources.md#flash-size-unused-features-must-cost-nothing) |
 | Hardware/storage access, rendering contracts, input ownership, or SDK boundaries | [HAL contracts](.agents/rules/architecture-hal.md#hardware-abstraction-layer-hal) and relevant sections of `hal-and-abstractions` |
 | Build flags, dependencies, or board profiles | [build environment and flags](.agents/rules/architecture-hal.md#build-environment) |
@@ -41,6 +41,7 @@ Use the table to find guidance for the decisions being changed. Read relevant se
 | Builds, formatting, or verification | [testing workflow](.agents/rules/testing-debugging.md#testing-and-verification-workflow) and [compact build output](.agents/rules/testing-debugging.md#compact-build-output) |
 | Crashes, CI, or serial measurements | [crash diagnosis](.agents/rules/testing-debugging.md#debugging-crashes) or the matching CI/serial section |
 | Branch creation, merges, commits, or publication | [git-workflow.md](.agents/rules/git-workflow.md) |
+| Version bumps, releases, or OTA updates | [release.md](.agents/rules/release.md) |
 | User-facing strings or language metadata | [translation workflow](.agents/rules/generated-files-cache.md#translation-workflow) |
 | Generated HTML/i18n or font assets | [generated sources](.agents/rules/generated-files-cache.md#files-generated-by-build-scripts) or [font generation](.agents/rules/generated-files-cache.md#font-generation) |
 | Cache formats, layout persistence, or invalidation | [versioning](.agents/rules/generated-files-cache.md#cache-file-format-versioning) and [invalidation](.agents/rules/generated-files-cache.md#cache-invalidation-rules) |
@@ -59,4 +60,4 @@ Repository-facing prose: use plain English and standard technical terms. Code co
 
 ## Before calling firmware work done
 
-For a change that can affect the firmware or its build: review your own diff, run `./bin/clang-format-fix -g`, run the host tests that cover the changed code, and build the `x4pro` environment. Report each check that ran and each that did not, with the reason. The [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md) review with independent reviewers is for changes the human asks to have reviewed that way. Testing on the device is the human's part.
+For a change that can affect the firmware or its build: review your own diff, run `./bin/clang-format-fix -g`, run the host tests that cover the changed code, and build the `x4pro` environment. CI runs only as part of a release, so these local checks are the ones that count before a push. Report each check that ran and each that did not, with the reason. The [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md) review with independent reviewers is for changes the human asks to have reviewed that way. Testing on the device is the human's part.

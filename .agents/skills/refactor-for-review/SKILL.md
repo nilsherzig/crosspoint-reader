@@ -12,7 +12,7 @@ next change easier is the win, not lines added.
 
 ## One concern per change
 
-- A commit/PR does one thing. A bug fix is not also a rename is not also a
+- A commit does one thing. A bug fix is not also a rename is not also a
   reformat. If you spot an unrelated improvement mid-change, leave it or capture
   it separately; do not fold it in.
 - When the working tree contains multiple concerns, keep unrelated user work
@@ -36,7 +36,7 @@ next change easier is the win, not lines added.
   abstraction. Three-plus copies, or a block that needs a name to be understood:
   extract. Two similar lines: leave them.
 - No "while I'm here" scope creep. A signature or type change that ripples to
-  many call sites is its own PR: map every caller first, update them in one
+  many call sites is its own commit: map every caller first, update them in one
   topological pass, and land it separately, not as a rider on a feature.
 - Match the surrounding code: comment density, naming, idiom. The diff should
   read like the file, not like a different author.
@@ -70,5 +70,5 @@ Apply the [comment rules](../../rules/coding-standards.md#comment-style).
       speculative abstraction.
 - [ ] The fix accounts for affected callers; simplicity preserves the required
       failure handling and behavior, with relevant regression checks.
-- [ ] Added or changed comments are short and useful without the diff or PR history.
+- [ ] Added or changed comments are short and useful without the diff or commit history.
 - [ ] A reviewer can understand the diff without running it.

@@ -2,28 +2,21 @@
 
 ### Hardware Specs
 
-* MCUs: ESP32-C3 (X3/X4, single-core RISC-V @ 160MHz), ESP32-S3
-  (including Sticky, X4 Pro, X4 Classic, Paper Mono, and Metalio E-Ink 4,
-  dual-core Xtensa LX7), and classic ESP32 on SDK boards such as M5Paper v1.1
-* RAM: ~380KB usable on ESP32-C3 (VERY LIMITED - primary project constraint)
-  * **NO PSRAM on C3**.
-  * **Single Buffer Mode**: One framebuffer sized for the runtime panel
-* X4 baseline flash: 16MB (Instruction storage and static data)
-* X4 baseline display: 800x480 E-Ink (Slow refresh, monochrome, 1-2s full update)
-  * Framebuffer: 48,000 bytes (800 × 480 ÷ 8)
-* X3 display: 792x528; framebuffer: 52,272 bytes (792 × 528 ÷ 8)
-* Storage: SD Card (Used for books and aggressive caching)
+This fork supports one device, the Xteink X4 Pro (`pio run -e x4pro`,
+`-DFREEINK_DEVICE_X4PRO=1`):
 
-Check `platformio.ini`, the selected SDK `BoardConfig`, and `lib/hal/` for the
-actual display size, touch/buttons, frontlight, grayscale, storage bus, USB-MSC,
-and PSRAM capabilities. S3 does not by itself guarantee usable PSRAM or touch;
-X4 Classic is a button-only board. Keep C3 operation viable when adding a
-capability available only on richer boards.
+* MCU: ESP32-S3, dual-core Xtensa LX7
+* Flash: 16 MB. PSRAM: 8 MB. Internal RAM is still the scarce heap.
+* Display: 800x480 E-Ink, monochrome, slow refresh; one framebuffer of
+  48,000 bytes (800 × 480 ÷ 8)
+* Input: GT911 capacitive touch, buttons, capacitive Home key
+* Frontlight: warm and cold channels
+* Storage: SD card on native SDMMC, used for books and caches
 
-CrossPoint's checked-in build and release targets are `default` (X3/X4),
-`sticky`, `x4pro`, `x4c`, `papermono`, and `metalio_eink4`. Inspect the current
-workflow matrices for coverage. Additional SDK profiles are not automatically
-CrossPoint release targets or evidence of device verification.
+Check `platformio.ini`, the SDK `BoardConfig`, `lib/hal/`, and the
+[SDK notes for the device](../../freeink-sdk/docs/xteink-x4pro-support.md) for
+details. Code for other boards comes from upstream. Do not design, measure, or
+test for those boards; keep their code as it is so upstream merges stay simple.
 
 Budget internal RAM and PSRAM separately with `HalMemory::getInternalHeap()`
 and `getPsramHeap()`, including `largestBlockBytes`; a combined free-heap
@@ -32,7 +25,7 @@ null rather than falling back to internal RAM. Preserve that failure contract.
 
 ### The Resource Protocol
 
-1. Stack Safety: Limit local function variables to < 256 bytes. The ESP32-C3 default stack is small; use std::unique_ptr or static pools for larger buffers.
+1. Stack Safety: Limit local function variables to < 256 bytes. Task stacks are small; use std::unique_ptr or static pools for larger buffers.
 2. Heap Fragmentation: Avoid repeated new/delete in loops. Allocate buffers once during onEnter() and reuse them.
 3. Flash Persistence: Give large immutable tables static storage and const qualification so the linker can place them in flash. Check the build map for material memory claims; data needed while the flash cache is disabled must be in accessible internal RAM.
 4. String Policy: std::string and Arduino String are acceptable in cold file-I/O/setup paths. Hot/render paths use std::string_view for read-only access and snprintf with fixed char[] buffers; an unavoidable std::string must reserve storage first.
@@ -44,10 +37,8 @@ null rather than falling back to internal RAM. Preserve that failure contract.
 
 ### Flash size: unused features must cost nothing
 
-Flash is limited, and every release target pays for shared code. A new optional
-feature must not grow builds, screens or call sites that do not use it. Before
-adding one to shared code, check each of these, and prefer a design that avoids
-the cost over one that needs measuring:
+The X4 Pro has room in flash, so size alone does not decide a design. These
+habits still keep the binary and the upstream diff small:
 
 * **Templates** (FreeInkUI's `list()` and `Frame<N>`, and anything else
   instantiated per caller): code added inside a template is compiled into every
@@ -63,20 +54,12 @@ the cost over one that needs measuring:
   callers use: mark them `__attribute__((noinline))` or move the body to a
   `.cpp` file so there is one copy.
 * **Device-specific code**: `BoardConfig::ACTIVE` is selected at runtime, so a
-  `BoardConfig::isX4Pro()`-style check does not remove code from other
-  targets. Put anything sizeable behind the device's or capability's build
-  flag (`FREEINK_DEVICE_*`, `FREEINK_CAP_*`); a runtime check is fine for a
-  line or two.
-* **SDK bumps**: a submodule bump that grows every target has pulled in a
-  change of the kinds above. Find it and fix it in the SDK instead of
-  accepting the growth here.
+  `BoardConfig::isX4Pro()`-style check does not remove code. Use the device's
+  or capability's build flag (`FREEINK_DEVICE_*`, `FREEINK_CAP_*`) where
+  upstream code already does; fork features need no guard for other boards.
 
-CI posts a per-target size comparison on each pull request. If a feature still
-adds code for targets or callers that do not use it, state the number in the PR
-description with the reason; "the feature needs it" is not one when a pointer,
-a shared function or a build flag would avoid it. To measure before pushing,
-compile one translation unit that uses the component with the target compiler
-at `-Os`, before and after the change, and compare with `size` and
+To measure a change, compile one translation unit that uses the component with
+the target compiler at `-Os`, before and after, and compare with `size` and
 `nm -S --size-sort`.
 
 ---

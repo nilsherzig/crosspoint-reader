@@ -3,7 +3,7 @@
 ### Build Commands
 
 Use the [existing environment](environment.md#build-in-an-existing-environment).
-Run the selected `pio run -e <environment>` target; `pio run` selects `default`.
+Build the device target with `pio run -e x4pro`; plain `pio run` builds `default`, a board this fork does not support.
 Host suites use `pio run -t unit-tests` or their existing CMake/CTest commands.
 
 ### Compact build output
@@ -25,9 +25,9 @@ never invoke or probe raw `clang-format`. Run `pio check` when relevant.
 
 ### Testing and Verification Workflow
 
-[firmware-handoff](../skills/firmware-handoff/SKILL.md) owns firmware review rounds,
-final build ordering, and human acceptance. The main agent owns tests, builds,
-and diagnostic code. Reviewers inspect source and recorded results only.
+The root guide lists the checks before firmware work is done. The
+[firmware-handoff](../skills/firmware-handoff/SKILL.md) review with independent
+reviewers runs only when the human asks for it.
 
 Run the smallest meaningful regression checks for the changed contract. Reuse
 green results until a change or failure invalidates them. Test-only, diagnostic,
@@ -38,8 +38,7 @@ alter firmware output/build. Check ignored outputs before staging, using the
 Human device checks cover changed behavior, relevant orientations/remapping,
 and resource/cache effects. Changed input, display, or layout paths cover all
 four orientations: portrait, inverted, landscape CW, and landscape CCW.
-C3 baseline target: more than 50 KB free and no leaks;
-measure internal/PSRAM heaps and largest blocks separately across relevant repeated
+Check for leaks: measure internal/PSRAM heaps and largest blocks separately across relevant repeated
 book, dictionary, font, or WiFi transitions. Free bytes alone do not prove an
 allocation will fit. For layout changes, back up progress and verify affected
 cache regeneration, including TXT/Markdown and partial-build resume when relevant.
@@ -62,10 +61,11 @@ Use serial traces to establish the failure path before changing resources.
 
 ### CI/CD Pipeline Awareness
 
-Inspect current matrices under `.github/workflows/` before claiming board
-coverage. Preserve pinned core/packages and patches. Release/RC board-specific
-asset naming must agree with OTA discovery. Fix existing CI failures affecting
-the change before handoff.
+No workflow runs on a push or a pull request. `ci.yml` holds the format check,
+cppcheck, the host tests, and an `x4pro` firmware build. It runs as part of a
+release, and by hand with `gh workflow run ci.yml --ref develop`. No other
+board is built. Preserve pinned core/packages and patches. Releases follow
+[release.md](release.md).
 
 ### Serial Monitor Options
 
