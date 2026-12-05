@@ -53,12 +53,14 @@
 #include "html/PluginsPageHtml.generated.h"
 #include "html/RunnerPageHtml.generated.h"
 #include "html/SettingsPageHtml.generated.h"
+#include "html/StatsPageHtml.generated.h"
 #include "html/assets/crosspoint_iconSvg.generated.h"
 #include "html/assets/iconsSvg.generated.h"
 #include "html/assets/webCss.generated.h"
 #include "html/js/epub_optimizerJs.generated.h"
 #include "html/js/jszip_minJs.generated.h"
 #include "html/js/plugin_hostJs.generated.h"
+#include "sync/ReadingSessionLog.h"
 #include "util/BookCacheUtils.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FirmwareIdentity.h"
@@ -350,6 +352,12 @@ class CrossPointWebServer::RouteHandler final : public RequestHandler {
          nullptr},
 #endif
 
+        {"/stats", HTTP_GET,
+         [](S& s) {
+           sendStaticContent(s.server.get(), StatsPageHtml, sizeof(StatsPageHtml), StatsPageHtmlETag, "text/html");
+         },
+         nullptr},
+        {"/api/reading-sessions", HTTP_GET, [](S& s) { s.handleReadingSessions(); }, nullptr},
         {"/fonts", HTTP_GET, [](S& s) { s.handleFontsPage(); }, nullptr},
         {"/api/fonts", HTTP_GET, [](S& s) { s.handleFontList(); }, nullptr},
         {"/api/fonts/upload", HTTP_POST, [](S& s) { s.handleFontUpload(); }, [](S& s) { s.handleFontUploadData(); }},
@@ -3251,6 +3259,24 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
 }
 
 // --- Font management handlers ---
+
+// The page sums the history in the browser, so the device only streams the log.
+void CrossPointWebServer::handleReadingSessions() const {
+  if (!Storage.exists(readingSessionLog::PATH)) {
+    server->send(200, "application/x-ndjson", "");
+    return;
+  }
+  HalFile file = Storage.open(readingSessionLog::PATH);
+  if (!file) {
+    server->send(500, "text/plain", "Failed to open the reading history");
+    return;
+  }
+  server->sendHeader("Cache-Control", "no-store");
+  server->setContentLength(file.size());
+  server->send(200, "application/x-ndjson", "");
+  streamFileToClient(file);
+  file.close();
+}
 
 void CrossPointWebServer::handleFontsPage() const {
   sendStaticContent(server.get(), FontsPageHtml, sizeof(FontsPageHtml), FontsPageHtmlETag, "text/html");

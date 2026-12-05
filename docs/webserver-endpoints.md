@@ -19,6 +19,7 @@ the IP address shown on the device screen.
 | `GET` | `/files` | File manager page |
 | `GET` | `/settings` | Web settings page |
 | `GET` | `/fonts` | SD-card font manager page |
+| `GET` | `/stats` | Reading time per period and per book |
 | `GET` | `/flashcards` | Flashcard deck editor (X4 Pro builds only; see [flashcards.md](flashcards.md)) |
 | `GET` | `/plugins` | Plugins page (web settings of SD-card plugins) |
 | `GET` | `/js/jszip.min.js` | JavaScript asset used by the file manager |
@@ -292,6 +293,26 @@ Successful response:
 ```text
 Applied 2 setting(s)
 ```
+
+## Reading Statistics API
+
+### `GET /api/reading-sessions`
+
+Returns the reading history as newline-delimited JSON, one measured session per
+line, oldest first. The body is empty when nothing has been recorded. The `/stats`
+page sums it in the browser.
+
+```bash
+curl http://crosspoint.local/api/reading-sessions
+```
+
+```json
+{"doc":"0b1e...","start":1796467200,"secs":1260,"tz":60,"from":4120,"to":4480,"title":"Example","path":"/Books/example.epub"}
+```
+
+`doc` is the sync document id, `start` the Unix time of the first counted page,
+`secs` the active reading seconds, `tz` the UTC offset in minutes, and `from`/`to`
+the whole-book progress in basis points (0..10000).
 
 ## Font Management API
 

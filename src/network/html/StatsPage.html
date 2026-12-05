@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reading Stats - CrossPoint Reader</title>
+    <style>
+      .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+      .stat { border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; }
+      .stat-label { color: var(--label-color); font-size: 12px; }
+      .stat-value { font-size: 20px; font-weight: 600; margin-top: 4px; }
+      .day-chart { display: flex; align-items: flex-end; gap: 3px; height: 140px; }
+      .day-bar { flex: 1; min-height: 1px; background: var(--accent-color); border-radius: 2px 2px 0 0; }
+      .day-bar.empty { background: var(--border-color); }
+      .day-axis { display: flex; justify-content: space-between; color: var(--label-color); font-size: 12px; margin-top: 6px; }
+      .stats-scroll { overflow-x: auto; }
+      .stats-table { width: 100%; border-collapse: collapse; }
+      .stats-table th, .stats-table td { padding: 8px 10px; border-bottom: 1px solid var(--border-color); text-align: right; white-space: nowrap; }
+      .stats-table th { color: var(--label-color); font-size: 12px; font-weight: 500; }
+      .stats-table th:first-child, .stats-table td:first-child { text-align: left; white-space: normal; }
+      .stats-note { color: var(--label-color); font-size: 13px; margin: 12px 0 0; }
+    </style>
+  <link rel="stylesheet" href="/assets/web.css" />
+  <link rel="icon" type="image/svg+xml" href="/assets/crosspoint-icon.svg" />
+  </head>
+  <body class="web-ui">
+    <!--#include file="shared/Header.html.inc" -->
+<main class="page-content">
+
+    <div class="card">
+      <h2>Reading Time</h2>
+      <div id="totals" class="stat-grid"><p class="empty-state">Loading...</p></div>
+    </div>
+
+    <div class="card">
+      <h2>Last 30 Days</h2>
+      <div id="days" class="day-chart"></div>
+      <div id="dayAxis" class="day-axis"></div>
+    </div>
+
+    <div class="card">
+      <h2>Books</h2>
+      <div id="books" class="stats-scroll"></div>
+      <p class="stats-note">Time left uses the reading pace of this book so far. Days left assumes the average reading time per day between its first and last session.</p>
+    </div>
+
+</main>
+<!--#include file="shared/Footer.html.inc" -->
+  <script>
+    const DAY = 86400;
+
+    function formatDuration(seconds) {
+      const minutes = Math.round(seconds / 60);
+      return minutes >= 60 ? Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min' : minutes + ' min';
+    }
+
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function parseSessions(text) {
+      const sessions = [];
+      for (const line of text.split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const entry = JSON.parse(line);
+          if (entry.doc && entry.start > 0 && entry.secs > 0) sessions.push(entry);
+        } catch (err) {
+          // A power cut can leave one unfinished line.
+        }
+      }
+      return sessions;
+    }
+
+    // Same estimate as the device: see ReadingStats.cpp.
+    function summarizeBooks(sessions) {
+      const books = new Map();
+      for (const s of sessions) {
+        let book = books.get(s.doc);
+        if (!book) {
+          book = { title: '', seconds: 0, sessions: 0, first: s.start, last: 0, progress: 0, paceSeconds: 0, paceBp: 0 };
+          books.set(s.doc, book);
+        }
+        book.seconds += s.secs;
+        book.sessions++;
+        if (s.to > s.from) {
+          book.paceSeconds += s.secs;
+          book.paceBp += s.to - s.from;
+        }
+        book.first = Math.min(book.first, s.start);
+        if (s.start >= book.last) {
+          book.last = s.start;
+          book.progress = s.to || 0;
+          book.title = s.title || s.path || book.title || s.doc;
+        }
+      }
+      for (const book of books.values()) {
+        book.days = Math.floor((book.last - book.first) / DAY) + 1;
+        book.perDay = book.seconds / book.days;
+        const known = book.paceBp >= 100 && book.progress < 10000;
+        book.remaining = known ? (10000 - book.progress) * book.paceSeconds / book.paceBp : 0;
+        book.remainingDays = book.remaining > 0 ? Math.ceil(book.remaining / book.perDay) : 0;
+      }
+      return [...books.values()].sort((a, b) => b.last - a.last);
+    }
+
+    function renderTotals(sessions) {
+      const midnight = new Date();
+      midnight.setHours(0, 0, 0, 0);
+      const dayStart = midnight.getTime() / 1000;
+      const since = (start) => sessions.reduce((sum, s) => sum + (s.start >= start ? s.secs : 0), 0);
+      const total = since(0);
+      const readDays = new Set(sessions.map((s) => new Date(s.start * 1000).toDateString())).size;
+      const totals = document.getElementById('totals');
+      totals.replaceChildren();
+      const add = (label, value) => {
+        const stat = element('div', 'stat');
+        stat.append(element('div', 'stat-label', label), element('div', 'stat-value', value));
+        totals.append(stat);
+      };
+      add('Today', formatDuration(since(dayStart)));
+      add('Last 7 days', formatDuration(since(dayStart - 6 * DAY)));
+      add('Last 30 days', formatDuration(since(dayStart - 29 * DAY)));
+      add('Total', formatDuration(total));
+      add('Sessions', String(sessions.length));
+      add('Average per reading day', formatDuration(readDays ? total / readDays : 0));
+    }
+
+    function renderDays(sessions) {
+      const days = [];
+      const cursor = new Date();
+      cursor.setHours(0, 0, 0, 0);
+      cursor.setDate(cursor.getDate() - 29);
+      for (let i = 0; i < 30; i++) {
+        days.push({ key: cursor.toDateString(), label: cursor.toLocaleDateString(), seconds: 0 });
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      const byKey = new Map(days.map((day) => [day.key, day]));
+      for (const s of sessions) {
+        const day = byKey.get(new Date(s.start * 1000).toDateString());
+        if (day) day.seconds += s.secs;
+      }
+      const longest = Math.max(1, ...days.map((day) => day.seconds));
+      const chart = document.getElementById('days');
+      chart.replaceChildren();
+      for (const day of days) {
+        const bar = element('div', day.seconds ? 'day-bar' : 'day-bar empty');
+        bar.style.height = Math.max(1, (day.seconds / longest) * 100) + '%';
+        bar.title = day.label + ': ' + formatDuration(day.seconds);
+        chart.append(bar);
+      }
+      const axis = document.getElementById('dayAxis');
+      axis.replaceChildren(element('span', '', days[0].label), element('span', '', days[29].label));
+    }
+
+    function renderBooks(books) {
+      const container = document.getElementById('books');
+      const table = element('table', 'stats-table');
+      const head = element('tr');
+      for (const title of ['Book', 'Time read', 'Sessions', 'Progress', 'Per day', 'Time left', 'Days left', 'Last read']) {
+        head.append(element('th', '', title));
+      }
+      table.append(head);
+      for (const book of books) {
+        const row = element('tr');
+        row.append(
+          element('td', '', book.title),
+          element('td', '', formatDuration(book.seconds)),
+          element('td', '', String(book.sessions)),
+          element('td', '', Math.floor(book.progress / 100) + '%'),
+          element('td', '', formatDuration(book.perDay)),
+          element('td', '', book.remaining > 0 ? formatDuration(book.remaining) : '-'),
+          element('td', '', book.remaining > 0 ? String(book.remainingDays) : '-'),
+          element('td', '', new Date(book.last * 1000).toLocaleDateString())
+        );
+        table.append(row);
+      }
+      container.replaceChildren(table);
+    }
+
+    async function loadStats() {
+      try {
+        const response = await fetch('/api/reading-sessions');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const sessions = parseSessions(await response.text());
+        if (sessions.length === 0) {
+          document.getElementById('totals').replaceChildren(element('p', 'empty-state', 'No reading time recorded yet.'));
+          document.getElementById('books').replaceChildren(element('p', 'empty-state', 'No books yet.'));
+          return;
+        }
+        renderTotals(sessions);
+        renderDays(sessions);
+        renderBooks(summarizeBooks(sessions));
+      } catch (err) {
+        document.getElementById('totals').replaceChildren(
+          element('p', 'empty-state', 'Could not load the reading history: ' + err.message)
+        );
+      }
+    }
+
+    loadStats();
+  </script>
+  </body>
+</html>

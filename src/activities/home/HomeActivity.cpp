@@ -30,19 +30,95 @@
 #include "fontIds.h"
 #include "util/BookProgress.h"
 
-int HomeActivity::getMenuItemCount() const {
-  int count = 4;  // File Browser, Library, File transfer, Settings
-#if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO
-  ++count;  // Flashcards
-#endif
-  if (!recentBooks.empty()) {
-    count += recentBooks.size();
+namespace {
+const char* menuLabel(const HomeMenuItem item) {
+  switch (item) {
+    case HomeMenuItem::FILE_BROWSER:
+      return tr(STR_BROWSE_FILES);
+    case HomeMenuItem::LIBRARY:
+      return tr(STR_LIBRARY);
+    case HomeMenuItem::PLUGINS:
+      return tr(STR_PLUGINS);
+    case HomeMenuItem::OPDS_BROWSER:
+      return tr(STR_OPDS_BROWSER);
+    case HomeMenuItem::FLASHCARDS:
+      return tr(STR_FLASHCARDS);
+    case HomeMenuItem::READING_STATS:
+      return tr(STR_READING_STATS);
+    case HomeMenuItem::FILE_TRANSFER:
+      return tr(STR_FILE_TRANSFER);
+    case HomeMenuItem::SETTINGS_MENU:
+      return tr(STR_SETTINGS_TITLE);
+    default:
+      return "";
   }
-  if (slotItem() != HomeMenuItem::NONE) {
-    count++;
-  }
-  return count;
 }
+
+UIIcon menuIcon(const HomeMenuItem item) {
+  switch (item) {
+    case HomeMenuItem::FILE_BROWSER:
+      return Folder;
+    case HomeMenuItem::LIBRARY:
+      return Library;
+    case HomeMenuItem::PLUGINS:
+      return Plugins;
+    case HomeMenuItem::OPDS_BROWSER:
+      return Book;
+    case HomeMenuItem::FLASHCARDS:
+      return Flashcards;
+    case HomeMenuItem::READING_STATS:
+      return Recent;
+    case HomeMenuItem::FILE_TRANSFER:
+      return Transfer;
+    case HomeMenuItem::SETTINGS_MENU:
+      return Settings;
+    default:
+      return None;
+  }
+}
+}  // namespace
+
+void HomeActivity::buildMenu() {
+  menuSize = 0;
+  const auto add = [this](const HomeMenuItem item) { menu[menuSize++] = item; };
+  add(HomeMenuItem::FILE_BROWSER);
+  add(HomeMenuItem::LIBRARY);
+  if (slotItem() != HomeMenuItem::NONE) add(slotItem());
+#if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO
+  add(HomeMenuItem::FLASHCARDS);
+#endif
+  add(HomeMenuItem::READING_STATS);
+  add(HomeMenuItem::FILE_TRANSFER);
+  add(HomeMenuItem::SETTINGS_MENU);
+}
+
+int HomeActivity::menuIndexOf(HomeMenuItem item) const {
+  const auto find = [this](const HomeMenuItem wanted) {
+    const auto end = menu.begin() + menuSize;
+    const auto found = std::find(menu.begin(), end, wanted);
+    return found == end ? -1 : static_cast<int>(found - menu.begin());
+  };
+  int index = find(item);
+  // File Transfer also opens the OPDS browser, so it returns there without its slot.
+  if (index < 0 && item == HomeMenuItem::OPDS_BROWSER) index = find(HomeMenuItem::FILE_TRANSFER);
+  return std::max(index, 0);
+}
+
+HomeActivity::MenuLayout HomeActivity::menuLayout() const {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  MenuLayout layout;
+  layout.top = metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
+  // Row height from the theme, not the metrics table: RoundedRaff draws
+  // font-derived rows and the touch grid must match the visuals exactly.
+  layout.rowHeight = GUI.getMenuRowHeight(renderer);
+  layout.rowStep = layout.rowHeight + metrics.menuSpacing;
+  layout.rows = menuSize + (metrics.homeContinueReadingInMenu && !recentBooks.empty() ? 1 : 0);
+  const int bottom = renderer.getScreenHeight() - metrics.buttonHintsHeight - metrics.verticalSpacing;
+  layout.visibleRows = std::clamp((bottom - layout.top + metrics.menuSpacing) / layout.rowStep, 1, layout.rows);
+  return layout;
+}
+
+int HomeActivity::getMenuItemCount() const { return menuSize + static_cast<int>(recentBooks.size()); }
 
 void HomeActivity::loadRecentBooks(int maxBooks) {
   recentBooks.clear();
@@ -244,6 +320,7 @@ void HomeActivity::onEnter() {
   // even when no SD plugins are installed yet so Plugin Hub can be installed
   // from inside the Plugins screen (or users can sideload plugins manually).
   hasPlugins = SETTINGS.pluginsEnabled != 0;
+  buildMenu();
 
   const auto& metrics = UITheme::getInstance().getMetrics();
   if (UITheme::getInstance().hasCoverGridHome()) {
@@ -256,19 +333,16 @@ void HomeActivity::onEnter() {
   if (coverGridUi) {
     fillCoverGridFromLibrary();
     resolveGridCoverPaths();
-    const HomeMenuItem slot = slotItem();
-    coverGridUi->begin(recentBooks,
-                       slot == HomeMenuItem::PLUGINS        ? CoverGridHomeUi::SlotTab::PLUGINS
-                       : slot == HomeMenuItem::OPDS_BROWSER ? CoverGridHomeUi::SlotTab::OPDS
-                                                            : CoverGridHomeUi::SlotTab::NONE,
-                       hasContinueReading);
+    std::array<UIIcon, MAX_MENU_ITEMS> tabIcons{};
+    for (int i = 0; i < menuSize; ++i) tabIcons[i] = menuIcon(menu[i]);
+    coverGridUi->begin(recentBooks, tabIcons.data(), menuSize, hasContinueReading);
   } else if (hasContinueReading &&
              (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
     continueReadingProgress = loadBookProgress(recentBooks.front().path);
   }
 
   const auto base = static_cast<int>(recentBooks.size());
-  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
+  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuIndexOf(initialMenuItem);
 
   // Trigger first update
   requestUpdate();
@@ -330,7 +404,7 @@ void HomeActivity::loop() {
       return;
     }
     const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());
-    switch (indexToMenuItem(menuIndex, slotItem())) {
+    switch (menuIndex < menuSize ? menu[menuIndex] : HomeMenuItem::NONE) {
       case HomeMenuItem::FILE_BROWSER:
         onFileBrowserOpen();
         break;
@@ -348,6 +422,9 @@ void HomeActivity::loop() {
         onFlashcardsOpen();
         break;
 #endif
+      case HomeMenuItem::READING_STATS:
+        activityManager.goToReadingStats();
+        break;
       case HomeMenuItem::FILE_TRANSFER:
         onFileTransferOpen();
         break;
@@ -460,18 +537,14 @@ void HomeActivity::loop() {
     return;
   }
 
-  const int menuTop = metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
-  const int renderedMenuCount =
-      menuCount - (metrics.homeContinueReadingInMenu ? 0 : static_cast<int>(recentBooks.size()));
+  const MenuLayout layout = menuLayout();
   int menuRow = -1;
-  // Row height from the theme, not the metrics table: RoundedRaff draws
-  // font-derived rows and the touch grid must match the visuals exactly.
-  const int menuRowHeight = GUI.getMenuRowHeight(renderer);
-  const auto menuTouch = mappedInput.rowTouch(menuRow, menuTop, menuRowHeight + metrics.menuSpacing, renderedMenuCount,
-                                              0, INT32_MAX, menuRowHeight);
+  const auto menuTouch =
+      mappedInput.rowTouch(menuRow, layout.top, layout.rowStep, layout.visibleRows, 0, INT32_MAX, layout.rowHeight);
   if (menuTouch != MappedInputManager::RowTouch::None) {
+    const int touchedRow = menuRow + menuFirstRow.load(std::memory_order_relaxed);
     const int touchedIndex =
-        metrics.homeContinueReadingInMenu ? menuRow : menuRow + static_cast<int>(recentBooks.size());
+        metrics.homeContinueReadingInMenu ? touchedRow : touchedRow + static_cast<int>(recentBooks.size());
     if (menuTouch == MappedInputManager::RowTouch::Down) {
       if (selectorIndex != touchedIndex) {
         selectorIndex = touchedIndex;
@@ -493,7 +566,6 @@ void HomeActivity::loop() {
 void HomeActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
   // Content columns clear the bezel insets on rounded panels. The header
   // self-insets in drawHeader, so only the cover/menu need it here.
   const Rect content = UITheme::getInstance().getContentArea(renderer);
@@ -563,36 +635,40 @@ void HomeActivity::render(RenderLock&&) {
                           recentBooks, selectorIndex, coverRendered, coverBufferStored, bufferRestored,
                           std::bind(&HomeActivity::storeCoverBuffer, this), continueReadingProgress);
 
-  // Build menu items dynamically
-  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
-                                        tr(STR_SETTINGS_TITLE)};
-  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};
-
-  if (slotItem() != HomeMenuItem::NONE) {
-    menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
-    menuIcons.insert(menuIcons.begin() + 2, hasPlugins ? Plugins : Book);
+  const MenuLayout layout = menuLayout();
+  // Continue Reading leads the menu when the theme puts it there.
+  const int continueRows = layout.rows - menuSize;
+  const int selectedRow =
+      metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - static_cast<int>(recentBooks.size());
+  int firstRow = menuFirstRow.load(std::memory_order_relaxed);
+  if (selectedRow >= 0 && selectedRow < firstRow) {
+    firstRow = selectedRow;
+  } else if (selectedRow >= firstRow + layout.visibleRows) {
+    firstRow = selectedRow - layout.visibleRows + 1;
   }
+  firstRow = std::clamp(firstRow, 0, layout.rows - layout.visibleRows);
+  menuFirstRow.store(firstRow, std::memory_order_relaxed);
 
-#if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO
-  menuItems.insert(menuItems.begin() + 2 + (slotItem() != HomeMenuItem::NONE ? 1 : 0), tr(STR_FLASHCARDS));
-  menuIcons.insert(menuIcons.begin() + 2 + (slotItem() != HomeMenuItem::NONE ? 1 : 0), Flashcards);
-#endif
-
-  if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
-    // Insert Continue Reading at the top if enabled in theme
-    menuItems.insert(menuItems.begin(), tr(STR_CONTINUE_READING));
-    menuIcons.insert(menuIcons.begin(), Book);
-  }
-
+  // The themes receive only the rows that fit, so none of them needs its own scrolling.
   GUI.drawButtonMenu(
-      renderer,
-      Rect{content.x, metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset, content.width,
-           pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing +
-                         metrics.homeMenuTopOffset + metrics.buttonHintsHeight)},
-      static_cast<int>(menuItems.size()),
-      metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - recentBooks.size(),
-      [&menuItems](int index) { return std::string(menuItems[index]); },
-      [&menuIcons](int index) { return menuIcons[index]; });
+      renderer, Rect{content.x, layout.top, content.width, layout.visibleRows * layout.rowStep}, layout.visibleRows,
+      selectedRow - firstRow,
+      [&](int index) {
+        const int row = index + firstRow;
+        return std::string(row < continueRows ? tr(STR_CONTINUE_READING) : menuLabel(menu[row - continueRows]));
+      },
+      [&](int index) {
+        const int row = index + firstRow;
+        return row < continueRows ? Book : menuIcon(menu[row - continueRows]);
+      });
+
+  if (layout.rows > layout.visibleRows) {
+    const int trackHeight = layout.visibleRows * layout.rowStep - metrics.menuSpacing;
+    const int thumbHeight = trackHeight * layout.visibleRows / layout.rows;
+    const int thumbY = layout.top + (trackHeight - thumbHeight) * firstRow / (layout.rows - layout.visibleRows);
+    renderer.fillRect(content.x + content.width - metrics.scrollBarRightOffset - metrics.scrollBarWidth, thumbY,
+                      metrics.scrollBarWidth, thumbHeight);
+  }
 
   const auto labels = mappedInput.mapLabels(recentBooks.empty() ? "" : tr(STR_RESUME), tr(STR_SELECT), tr(STR_DIR_UP),
                                             tr(STR_DIR_DOWN));

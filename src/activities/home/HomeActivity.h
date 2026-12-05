@@ -1,4 +1,6 @@
 #pragma once
+#include <array>
+#include <atomic>
 #include <functional>
 #include <vector>
 
@@ -45,40 +47,25 @@ class HomeActivity final : public Activity {
   const HomeMenuItem initialMenuItem;
   const bool cleanInitialRefresh;
 
-  // Convert HomeMenuItem to menu index (used in onEnter)
-  static int menuItemToIndex(HomeMenuItem item, HomeMenuItem slot) {
-    int i = 0;
-    if (item == HomeMenuItem::FILE_BROWSER) return i;
-    ++i;
-    if (item == HomeMenuItem::LIBRARY) return i;
-    ++i;
-    if (slot != HomeMenuItem::NONE && item == slot) return i;
-    if (item == HomeMenuItem::PLUGINS) return 0;
-    if (slot != HomeMenuItem::NONE) ++i;
-#if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO
-    if (item == HomeMenuItem::FLASHCARDS) return i;
-    ++i;
-#endif
-    // File Transfer also opens the OPDS browser, so it returns there without its slot.
-    if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;
-    ++i;
-    if (item == HomeMenuItem::SETTINGS_MENU) return i;
-    return 0;
-  }
+  static constexpr int MAX_MENU_ITEMS = 7;
+  // Entries after the recent books, in display order. Built in onEnter.
+  std::array<HomeMenuItem, MAX_MENU_ITEMS> menu{};
+  int menuSize = 0;
+  // First row the list menu draws. Rows that do not fit scroll with the selection.
+  // Written by render(), read by the touch grid in loop().
+  std::atomic<int> menuFirstRow{0};
 
-  // Convert menu index to HomeMenuItem (used in loop)
-  static HomeMenuItem indexToMenuItem(int idx, HomeMenuItem slot) {
-    int i = 0;
-    if (idx == i++) return HomeMenuItem::FILE_BROWSER;
-    if (idx == i++) return HomeMenuItem::LIBRARY;
-    if (slot != HomeMenuItem::NONE && idx == i++) return slot;
-#if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO
-    if (idx == i++) return HomeMenuItem::FLASHCARDS;
-#endif
-    if (idx == i++) return HomeMenuItem::FILE_TRANSFER;
-    if (idx == i) return HomeMenuItem::SETTINGS_MENU;
-    return HomeMenuItem::NONE;
-  }
+  struct MenuLayout {
+    int top;
+    int rowHeight;
+    int rowStep;
+    int rows;
+    int visibleRows;
+  };
+  void buildMenu();
+  int menuIndexOf(HomeMenuItem item) const;
+  MenuLayout menuLayout() const;
+
   void onRecentBookSelected(const std::string& path);
   void onFileBrowserOpen();
   void onLibraryOpen();

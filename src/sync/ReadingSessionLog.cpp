@@ -19,7 +19,6 @@
 #include "SyncRequest.h"
 
 namespace {
-constexpr char LOG_PATH[] = "/.crosspoint/reading_sessions.jsonl";
 // Upload position in the log, kept per account so a new account receives the whole history.
 constexpr char STATE_PATH[] = "/.crosspoint/reading_sessions_sync.json";
 
@@ -112,7 +111,7 @@ bool readingSessionLog::append(const std::string& document, const std::string& b
   line[length++] = '\n';
 
   Storage.mkdir("/.crosspoint");
-  HalFile file = Storage.open(LOG_PATH, O_RDWR | O_CREAT | O_APPEND);
+  HalFile file = Storage.open(readingSessionLog::PATH, O_RDWR | O_CREAT | O_APPEND);
   if (!file) {
     LOG_ERR("RSL", "Failed to open the reading session log");
     return false;
@@ -133,9 +132,40 @@ bool readingSessionLog::append(const std::string& document, const std::string& b
   return written;
 }
 
+bool readingSessionLog::forEach(void (*visit)(const Entry& entry, void* context), void* context) {
+  if (!Storage.exists(readingSessionLog::PATH)) return true;
+  HalFile file = Storage.open(readingSessionLog::PATH);
+  if (!file) return false;
+  // On the heap: the loop task's stack is small.
+  const auto lineBuffer = makeUniqueNoThrow<char[]>(MAX_LINE + 1);
+  if (!lineBuffer) {
+    file.close();
+    return false;
+  }
+  char* const line = lineBuffer.get();
+  size_t offset = 0;
+  while (readLine(file, offset, line, MAX_LINE + 1)) {
+    JsonDocument doc;
+    if (!SyncRequest::parse(doc, line, strlen(line))) continue;
+    const Entry entry{doc["doc"] | "",
+                      doc["title"] | "",
+                      doc["start"] | static_cast<int64_t>(0),
+                      doc["secs"] | static_cast<uint32_t>(0),
+                      doc["from"] | static_cast<uint16_t>(0),
+                      doc["to"] | static_cast<uint16_t>(0)};
+    if (!isDocumentId(entry.document) || entry.startTime < MIN_START || entry.seconds == 0 ||
+        entry.seconds > MAX_SECONDS) {
+      continue;
+    }
+    visit(entry, context);
+  }
+  file.close();
+  return true;
+}
+
 bool readingSessionLog::upload(SyncRequest& sync) {
-  if (!Storage.exists(LOG_PATH)) return true;
-  HalFile file = Storage.open(LOG_PATH);
+  if (!Storage.exists(readingSessionLog::PATH)) return true;
+  HalFile file = Storage.open(readingSessionLog::PATH);
   if (!file) return false;
 
   const std::string account = SyncRequest::account();

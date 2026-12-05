@@ -15,8 +15,23 @@ class SyncRequest;
 // The file is never trimmed, so the full history can be uploaded to a new account.
 namespace readingSessionLog {
 
+inline constexpr char PATH[] = "/.crosspoint/reading_sessions.jsonl";
+
 bool append(const std::string& document, const std::string& bookPath, const std::string& title, int64_t startTime,
             uint32_t seconds, uint16_t startProgressBp, uint16_t endProgressBp);
+
+struct Entry {
+  const char* document;
+  const char* title;
+  int64_t startTime;
+  uint32_t seconds;
+  uint16_t startProgressBp;
+  uint16_t endProgressBp;
+};
+
+// Calls visit for every readable session, oldest first. The strings are valid only during the call.
+// Returns false when the log exists but cannot be read; a missing log is an empty history.
+bool forEach(void (*visit)(const Entry& entry, void* context), void* context);
 
 // Uploads sessions the configured account has not acknowledged, oldest first.
 // One call sends a bounded number; the rest follow on later syncs.

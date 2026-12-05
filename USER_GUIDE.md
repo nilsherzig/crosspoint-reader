@@ -113,6 +113,10 @@ The Home screen is the main entry point to the firmware. From here you can navig
 
 When saved reading progress is available, Lyra shows the percentage and a progress bar below the book title and author.
 
+When the menu has more entries than fit on the screen, it scrolls with the selection and a bar on the right shows the position.
+
+**Reading Stats** shows the measured reading time for today, the last 7 days, the last 30 days and in total, then one row per book with the most recently read book first. A book row shows the time read, the progress, the reading time left at the pace of that book so far, and the days left at its average reading time per day. Only pages that stay open for at least 2 seconds before a forward page turn count. The same history is on the **Stats** page of the [web interface](#35-file-transfer-screen).
+
 ### 3.2 Reading Mode
 
 See [Reading Mode](#4-reading-mode) below for more information.

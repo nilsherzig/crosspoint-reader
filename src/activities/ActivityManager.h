@@ -25,6 +25,7 @@ enum class HomeMenuItem {
   PLUGINS,
   OPDS_BROWSER,
   FLASHCARDS,
+  READING_STATS,
   FILE_TRANSFER,
   SETTINGS_MENU
 };
@@ -100,6 +101,7 @@ class ActivityManager {
   void goToSettings(SettingsSection openSection = SettingsSection::End);
   void goToFileBrowser(std::string path = {});
   void goToLibrary();
+  void goToReadingStats();
   void goToBrowser();
   void goToPlugins();
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
