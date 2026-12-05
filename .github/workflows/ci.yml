@@ -1,9 +1,9 @@
 name: CI (build)
 
+# Runs as part of a release (called by release.yml) or when started by hand.
 on:
-  push:
-    branches: [develop]
-  pull_request:
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -88,6 +88,8 @@ jobs:
 
   build:
     name: Build ${{ matrix.env }}
+    # A release builds its own firmware in release.yml.
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
