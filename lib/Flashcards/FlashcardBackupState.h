@@ -9,9 +9,7 @@
 namespace flashcards {
 namespace detail {
 
-constexpr uint32_t saturatingAdd(const uint32_t a, const uint32_t b) {
-  return b > UINT32_MAX - a ? UINT32_MAX : a + b;
-}
+constexpr uint32_t saturatingAdd(const uint32_t a, const uint32_t b) { return b > UINT32_MAX - a ? UINT32_MAX : a + b; }
 
 constexpr uint32_t reconcileBackupReviews(const uint32_t total, const uint32_t lastSeen, const uint32_t current) {
   return current >= lastSeen ? saturatingAdd(total, current - lastSeen)

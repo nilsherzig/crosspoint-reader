@@ -1,5 +1,4 @@
 #include <FlashcardTextLayout.h>
-
 #include <gtest/gtest.h>
 
 namespace {

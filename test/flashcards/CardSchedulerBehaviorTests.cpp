@@ -38,10 +38,10 @@ TEST(CardSchedulerBehavior, RejectsMissingLearningStepDefinitions) {
   flashcards::CardSchedulingResult result;
   flashcards::CardSchedulingState state;
 
-  EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Again,
-                                                options(nullptr, &DEFAULT_RELEARNING), 1, result));
-  EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Again,
-                                                options(&DEFAULT_LEARNING, nullptr), 1, result));
+  EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Again, options(nullptr, &DEFAULT_RELEARNING),
+                                               1, result));
+  EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Again, options(&DEFAULT_LEARNING, nullptr), 1,
+                                               result));
 }
 
 TEST(CardSchedulerBehavior, RejectsEmptyOrOversizedLearningStepDefinitions) {
@@ -51,17 +51,17 @@ TEST(CardSchedulerBehavior, RejectsEmptyOrOversizedLearningStepDefinitions) {
   flashcards::CardSchedulingState state;
 
   EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Again, options(&empty), 1, result));
-  EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Again,
-                                                options(&DEFAULT_LEARNING, &empty), 1, result));
+  EXPECT_FALSE(
+      flashcards::CardScheduler::next(state, flashcards::Rating::Again, options(&DEFAULT_LEARNING, &empty), 1, result));
   EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Again, options(&oversized), 1, result));
-  EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Again,
-                                                options(&DEFAULT_LEARNING, &oversized), 1, result));
+  EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Again, options(&DEFAULT_LEARNING, &oversized),
+                                               1, result));
 }
 
 TEST(CardSchedulerBehavior, RejectsInvalidOrUninitializedCardPhases) {
   flashcards::CardSchedulingResult result;
-  for (const auto phase : {flashcards::CardPhase::Learning, flashcards::CardPhase::Review,
-                           flashcards::CardPhase::Relearning}) {
+  for (const auto phase :
+       {flashcards::CardPhase::Learning, flashcards::CardPhase::Review, flashcards::CardPhase::Relearning}) {
     flashcards::CardSchedulingState state;
     state.phase = phase;
     EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Good, options(), 1, result));
@@ -79,34 +79,34 @@ TEST(CardSchedulerBehavior, PropagatesInvalidFsrsOptionsAndRatings) {
 
   EXPECT_FALSE(flashcards::CardScheduler::next(state, static_cast<flashcards::Rating>(2), options(), 1, result));
   EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Good,
-                                                options(&DEFAULT_LEARNING, &DEFAULT_RELEARNING, 0.0f), 1, result));
+                                               options(&DEFAULT_LEARNING, &DEFAULT_RELEARNING, 0.0f), 1, result));
   EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Good,
-                                                options(&DEFAULT_LEARNING, &DEFAULT_RELEARNING, 1.0f), 1, result));
-  EXPECT_FALSE(flashcards::CardScheduler::next(
-      state, flashcards::Rating::Good, options(&DEFAULT_LEARNING, &DEFAULT_RELEARNING, 0.9f, 0), 1, result));
+                                               options(&DEFAULT_LEARNING, &DEFAULT_RELEARNING, 1.0f), 1, result));
+  EXPECT_FALSE(flashcards::CardScheduler::next(state, flashcards::Rating::Good,
+                                               options(&DEFAULT_LEARNING, &DEFAULT_RELEARNING, 0.9f, 0), 1, result));
 }
 
 TEST(CardSchedulerBehavior, AgainOnNewCardStartsAtFirstLearningStep) {
   flashcards::CardSchedulingResult result;
 
-  ASSERT_TRUE(flashcards::CardScheduler::next({}, flashcards::Rating::Again, options(&THREE_LEARNING_STEPS), 11,
-                                               result));
+  ASSERT_TRUE(
+      flashcards::CardScheduler::next({}, flashcards::Rating::Again, options(&THREE_LEARNING_STEPS), 11, result));
   expectLearningStep(result, flashcards::CardPhase::Learning, 0, 1);
 }
 
 TEST(CardSchedulerBehavior, GoodOnNewCardStartsAtSecondLearningStep) {
   flashcards::CardSchedulingResult result;
 
-  ASSERT_TRUE(flashcards::CardScheduler::next({}, flashcards::Rating::Good, options(&THREE_LEARNING_STEPS), 12,
-                                               result));
+  ASSERT_TRUE(
+      flashcards::CardScheduler::next({}, flashcards::Rating::Good, options(&THREE_LEARNING_STEPS), 12, result));
   expectLearningStep(result, flashcards::CardPhase::Learning, 1, 10);
 }
 
 TEST(CardSchedulerBehavior, GoodOnNewCardWithOneStepGraduatesImmediately) {
   flashcards::CardSchedulingResult result;
 
-  ASSERT_TRUE(flashcards::CardScheduler::next({}, flashcards::Rating::Good, options(&SINGLE_LEARNING_STEP), 13,
-                                               result));
+  ASSERT_TRUE(
+      flashcards::CardScheduler::next({}, flashcards::Rating::Good, options(&SINGLE_LEARNING_STEP), 13, result));
   EXPECT_EQ(result.phase, flashcards::CardPhase::Review);
   EXPECT_EQ(result.learningStep, 0);
   EXPECT_EQ(result.learningDelaySeconds, 0u);
@@ -117,8 +117,8 @@ TEST(CardSchedulerBehavior, AgainOnLearningCardResetsToFirstStep) {
   flashcards::CardSchedulingResult result;
   const auto state = initializedState(flashcards::CardPhase::Learning, 2, 0);
 
-  ASSERT_TRUE(flashcards::CardScheduler::next(state, flashcards::Rating::Again,
-                                               options(&THREE_LEARNING_STEPS), 14, result));
+  ASSERT_TRUE(
+      flashcards::CardScheduler::next(state, flashcards::Rating::Again, options(&THREE_LEARNING_STEPS), 14, result));
   expectLearningStep(result, flashcards::CardPhase::Learning, 0, 1);
 }
 
@@ -126,8 +126,8 @@ TEST(CardSchedulerBehavior, GoodOnLearningCardAdvancesExactlyOneStep) {
   flashcards::CardSchedulingResult result;
   const auto state = initializedState(flashcards::CardPhase::Learning, 0, 0);
 
-  ASSERT_TRUE(flashcards::CardScheduler::next(state, flashcards::Rating::Good,
-                                               options(&THREE_LEARNING_STEPS), 15, result));
+  ASSERT_TRUE(
+      flashcards::CardScheduler::next(state, flashcards::Rating::Good, options(&THREE_LEARNING_STEPS), 15, result));
   expectLearningStep(result, flashcards::CardPhase::Learning, 1, 10);
 }
 
@@ -135,8 +135,8 @@ TEST(CardSchedulerBehavior, GoodOnLastLearningStepGraduates) {
   flashcards::CardSchedulingResult result;
   const auto state = initializedState(flashcards::CardPhase::Learning, 2, 0);
 
-  ASSERT_TRUE(flashcards::CardScheduler::next(state, flashcards::Rating::Good,
-                                               options(&THREE_LEARNING_STEPS), 16, result));
+  ASSERT_TRUE(
+      flashcards::CardScheduler::next(state, flashcards::Rating::Good, options(&THREE_LEARNING_STEPS), 16, result));
   EXPECT_EQ(result.phase, flashcards::CardPhase::Review);
   EXPECT_EQ(result.learningStep, 0);
   EXPECT_EQ(result.learningDelaySeconds, 0u);
@@ -159,7 +159,7 @@ TEST(CardSchedulerBehavior, AgainReviewStartsFirstRelearningStep) {
   const auto state = initializedState(flashcards::CardPhase::Review, 0, 20);
 
   ASSERT_TRUE(flashcards::CardScheduler::next(state, flashcards::Rating::Again,
-                                               options(&DEFAULT_LEARNING, &TWO_RELEARNING_STEPS), 18, result));
+                                              options(&DEFAULT_LEARNING, &TWO_RELEARNING_STEPS), 18, result));
   expectLearningStep(result, flashcards::CardPhase::Relearning, 0, 5);
 }
 
@@ -168,7 +168,7 @@ TEST(CardSchedulerBehavior, AgainOnRelearningCardResetsToFirstStep) {
   const auto state = initializedState(flashcards::CardPhase::Relearning, 1, 0);
 
   ASSERT_TRUE(flashcards::CardScheduler::next(state, flashcards::Rating::Again,
-                                               options(&DEFAULT_LEARNING, &TWO_RELEARNING_STEPS), 19, result));
+                                              options(&DEFAULT_LEARNING, &TWO_RELEARNING_STEPS), 19, result));
   expectLearningStep(result, flashcards::CardPhase::Relearning, 0, 5);
 }
 
@@ -193,8 +193,8 @@ TEST(CardSchedulerBehavior, HonorsMaximumReviewInterval) {
   flashcards::CardSchedulingResult result;
   const flashcards::CardSchedulingState state{{36500.0f, 1.0f}, flashcards::CardPhase::Review, 0, 36500, true};
 
-  ASSERT_TRUE(flashcards::CardScheduler::next(
-      state, flashcards::Rating::Good, options(&DEFAULT_LEARNING, &DEFAULT_RELEARNING, 0.9f, 2), 22, result));
+  ASSERT_TRUE(flashcards::CardScheduler::next(state, flashcards::Rating::Good,
+                                              options(&DEFAULT_LEARNING, &DEFAULT_RELEARNING, 0.9f, 2), 22, result));
   EXPECT_EQ(result.phase, flashcards::CardPhase::Review);
   EXPECT_GE(result.intervalDays, 1u);
   EXPECT_LE(result.intervalDays, 2u);
@@ -229,11 +229,9 @@ TEST(FsrsSchedulerBehavior, RejectsNonFiniteOrNonPositiveMemoryState) {
   const float nan = std::numeric_limits<float>::quiet_NaN();
   const float infinity = std::numeric_limits<float>::infinity();
 
-  for (const flashcards::MemoryState state : {flashcards::MemoryState{0.0f, 5.0f},
-                                               flashcards::MemoryState{-1.0f, 5.0f},
-                                               flashcards::MemoryState{nan, 5.0f},
-                                               flashcards::MemoryState{5.0f, nan},
-                                               flashcards::MemoryState{5.0f, infinity}}) {
+  for (const flashcards::MemoryState state :
+       {flashcards::MemoryState{0.0f, 5.0f}, flashcards::MemoryState{-1.0f, 5.0f}, flashcards::MemoryState{nan, 5.0f},
+        flashcards::MemoryState{5.0f, nan}, flashcards::MemoryState{5.0f, infinity}}) {
     EXPECT_FALSE(flashcards::FsrsScheduler::next(&state, 1, flashcards::Rating::Good, 0.9f, 36500, result));
   }
 }
@@ -258,10 +256,8 @@ TEST(FsrsSchedulerBehavior, HigherDesiredRetentionProducesNoLongerInterval) {
   flashcards::SchedulingResult lowerRetention;
   flashcards::SchedulingResult higherRetention;
 
-  ASSERT_TRUE(flashcards::FsrsScheduler::next(&state, 30, flashcards::Rating::Good, 0.80f, 36500,
-                                               lowerRetention));
-  ASSERT_TRUE(flashcards::FsrsScheduler::next(&state, 30, flashcards::Rating::Good, 0.95f, 36500,
-                                               higherRetention));
+  ASSERT_TRUE(flashcards::FsrsScheduler::next(&state, 30, flashcards::Rating::Good, 0.80f, 36500, lowerRetention));
+  ASSERT_TRUE(flashcards::FsrsScheduler::next(&state, 30, flashcards::Rating::Good, 0.95f, 36500, higherRetention));
   EXPECT_LT(higherRetention.intervalDaysExact, lowerRetention.intervalDaysExact);
 }
 

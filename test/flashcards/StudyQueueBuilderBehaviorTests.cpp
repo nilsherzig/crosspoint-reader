@@ -19,7 +19,7 @@ QueueResult buildQueues(const std::vector<flashcards::StudyCard>& cards, const u
                         const uint16_t newCardsPerDay = 20, const uint16_t additionalNewCards = 0) {
   QueueResult result;
   result.unseen = flashcards::detail::buildStudyQueues(cards, NOW, TODAY, introducedToday, newCardsPerDay,
-                                                        additionalNewCards, result.due, result.fresh);
+                                                       additionalNewCards, result.due, result.fresh);
   return result;
 }
 
@@ -36,8 +36,7 @@ flashcards::StudyCard introducedCard(const uint32_t sourceOrder, const int32_t i
   return card;
 }
 
-flashcards::StudyCard scheduledCard(const uint32_t sourceOrder, const flashcards::CardPhase phase,
-                                    const int64_t due) {
+flashcards::StudyCard scheduledCard(const uint32_t sourceOrder, const flashcards::CardPhase phase, const int64_t due) {
   flashcards::StudyCard card;
   card.sourceOrder = sourceOrder;
   card.phase = phase;
@@ -60,8 +59,8 @@ TEST(StudyQueueBuilderBehavior, EmptyDeckClearsReusedOutputQueues) {
 }
 
 TEST(StudyQueueBuilderBehavior, CountsAllUnseenButSelectsOnlyDailyQuota) {
-  const std::vector<flashcards::StudyCard> cards{
-      unseenCard(4), unseenCard(0), unseenCard(3), unseenCard(1), unseenCard(2)};
+  const std::vector<flashcards::StudyCard> cards{unseenCard(4), unseenCard(0), unseenCard(3), unseenCard(1),
+                                                 unseenCard(2)};
 
   const QueueResult result = buildQueues(cards, 0, 2);
 
@@ -80,8 +79,8 @@ TEST(StudyQueueBuilderBehavior, DailyQuotaUsesOnlyTheRemainingAllowance) {
 }
 
 TEST(StudyQueueBuilderBehavior, AdditionalAllowanceCombinesWithRemainingDailyQuota) {
-  const std::vector<flashcards::StudyCard> cards{
-      unseenCard(3), unseenCard(0), unseenCard(4), unseenCard(1), unseenCard(2)};
+  const std::vector<flashcards::StudyCard> cards{unseenCard(3), unseenCard(0), unseenCard(4), unseenCard(1),
+                                                 unseenCard(2)};
 
   const QueueResult result = buildQueues(cards, 19, 20, 2);
 
@@ -142,11 +141,10 @@ TEST(StudyQueueBuilderBehavior, PreviouslyIntroducedUninitializedCardsAreDue) {
 }
 
 TEST(StudyQueueBuilderBehavior, DueCardsSortByTimestampThenCsvOrder) {
-  const std::vector<flashcards::StudyCard> cards{
-      scheduledCard(5, flashcards::CardPhase::Review, NOW - 10),
-      scheduledCard(2, flashcards::CardPhase::Review, NOW - 10),
-      scheduledCard(9, flashcards::CardPhase::Review, NOW - 20),
-      scheduledCard(1, flashcards::CardPhase::Review, NOW)};
+  const std::vector<flashcards::StudyCard> cards{scheduledCard(5, flashcards::CardPhase::Review, NOW - 10),
+                                                 scheduledCard(2, flashcards::CardPhase::Review, NOW - 10),
+                                                 scheduledCard(9, flashcards::CardPhase::Review, NOW - 20),
+                                                 scheduledCard(1, flashcards::CardPhase::Review, NOW)};
 
   const QueueResult result = buildQueues(cards);
 
@@ -154,9 +152,8 @@ TEST(StudyQueueBuilderBehavior, DueCardsSortByTimestampThenCsvOrder) {
 }
 
 TEST(StudyQueueBuilderBehavior, ReviewDueNowIsIncludedButFutureReviewIsExcluded) {
-  const std::vector<flashcards::StudyCard> cards{
-      scheduledCard(0, flashcards::CardPhase::Review, NOW),
-      scheduledCard(1, flashcards::CardPhase::Review, NOW + 1)};
+  const std::vector<flashcards::StudyCard> cards{scheduledCard(0, flashcards::CardPhase::Review, NOW),
+                                                 scheduledCard(1, flashcards::CardPhase::Review, NOW + 1)};
 
   const QueueResult result = buildQueues(cards);
 
@@ -164,10 +161,9 @@ TEST(StudyQueueBuilderBehavior, ReviewDueNowIsIncludedButFutureReviewIsExcluded)
 }
 
 TEST(StudyQueueBuilderBehavior, FutureLearningAndRelearningRemainVisibleOutsideLearnAheadWindow) {
-  const std::vector<flashcards::StudyCard> cards{
-      scheduledCard(0, flashcards::CardPhase::Learning, NOW + 86400),
-      scheduledCard(1, flashcards::CardPhase::Relearning, NOW + 172800),
-      scheduledCard(2, flashcards::CardPhase::Review, NOW + 60)};
+  const std::vector<flashcards::StudyCard> cards{scheduledCard(0, flashcards::CardPhase::Learning, NOW + 86400),
+                                                 scheduledCard(1, flashcards::CardPhase::Relearning, NOW + 172800),
+                                                 scheduledCard(2, flashcards::CardPhase::Review, NOW + 60)};
 
   const QueueResult result = buildQueues(cards);
 
@@ -175,8 +171,8 @@ TEST(StudyQueueBuilderBehavior, FutureLearningAndRelearningRemainVisibleOutsideL
 }
 
 TEST(StudyQueueBuilderBehavior, PendingLearningPreventsOfferToReplaceItWithMoreNewCards) {
-  const std::vector<flashcards::StudyCard> cards{
-      scheduledCard(0, flashcards::CardPhase::Learning, NOW + 600), unseenCard(1)};
+  const std::vector<flashcards::StudyCard> cards{scheduledCard(0, flashcards::CardPhase::Learning, NOW + 600),
+                                                 unseenCard(1)};
 
   const QueueResult result = buildQueues(cards, 20, 20);
   const bool wouldOfferAdditionalNewCards = result.due.empty() && result.fresh.empty() && result.unseen > 0;

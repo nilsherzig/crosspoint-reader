@@ -117,8 +117,8 @@ void FlashcardStepsActivity::editStep(const int index) {
   }
 
   auto picker = makeUniqueNoThrow<IntervalSelectionActivity>(
-      renderer, mappedInput, "FlashcardStep", StrId::STR_FLASHCARD_STEP_VALUE, steps.minutes[index], minValue,
-      maxValue, 1, 10, StrId::STR_FLASHCARD_MINUTES_FORMAT);
+      renderer, mappedInput, "FlashcardStep", StrId::STR_FLASHCARD_STEP_VALUE, steps.minutes[index], minValue, maxValue,
+      1, 10, StrId::STR_FLASHCARD_MINUTES_FORMAT);
   if (!picker) {
     LOG_ERR("FLASH", "OOM: flashcard step picker");
     return;

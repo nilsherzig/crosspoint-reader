@@ -1,5 +1,4 @@
 #include <ReviewForecast.h>
-
 #include <gtest/gtest.h>
 
 namespace {

@@ -937,9 +937,9 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   auto drawTip = [&](const char* tip, int y) { renderer.drawCenteredText(SMALL_FONT_ID, y, tip, true); };
 
   // Reserve the Clear Text row even when the entry is empty. Numeric entry has no case or URL tips.
-  const int tipCount = cursorMode ? 1
-                       : urlPanel ? 3
-                       : symbols  ? 2
+  const int tipCount = cursorMode                        ? 1
+                       : urlPanel                        ? 3
+                       : symbols                         ? 2
                        : inputType == InputType::Numeric ? 2
                                                          : 3 + (inputType == InputType::Url ? 1 : 0);
   const int tipsHeight = (tipCount + 1) * tipsLh;

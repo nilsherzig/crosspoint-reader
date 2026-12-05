@@ -23,8 +23,8 @@ void FlashcardBackupSettingsActivity::onEnter() {
     LOG_ERR("FLASHBK", "Cannot load settings: %s", error.c_str());
     showSaveError = true;
   }
-  static constexpr StrId names[] = {StrId::STR_FLASHCARD_BACKUP_REMIND, StrId::STR_FLASHCARD_BACKUP_INTERVAL,
-                                    StrId::STR_FLASHCARD_BACKUP_SERVER, StrId::STR_PASSWORD,
+  static constexpr StrId names[] = {StrId::STR_FLASHCARD_BACKUP_REMIND,    StrId::STR_FLASHCARD_BACKUP_INTERVAL,
+                                    StrId::STR_FLASHCARD_BACKUP_SERVER,    StrId::STR_PASSWORD,
                                     StrId::STR_FLASHCARD_BACKUP_DIRECTORY, StrId::STR_FLASHCARD_BACKUP_NOW};
   for (size_t i = 0; i < std::size(rows); ++i) {
     rows[i].label = I18N.get(names[i]);
@@ -49,10 +49,10 @@ bool FlashcardBackupSettingsActivity::save(const flashcards::Config& updated) {
 }
 
 void FlashcardBackupSettingsActivity::editText(const int index) {
-  const char* title = index == 2 ? tr(STR_FLASHCARD_BACKUP_SERVER)
+  const char* title = index == 2   ? tr(STR_FLASHCARD_BACKUP_SERVER)
                       : index == 3 ? tr(STR_PASSWORD)
                                    : tr(STR_FLASHCARD_BACKUP_DIRECTORY);
-  const std::string& value = index == 2 ? config.backupServerUrl
+  const std::string& value = index == 2   ? config.backupServerUrl
                              : index == 3 ? config.backupPassword
                                           : config.backupDirectory;
   const size_t maxLength = index == 2 ? 127 : index == 3 ? 63 : 80;

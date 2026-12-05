@@ -1,5 +1,4 @@
 #include <ReviewUndo.h>
-
 #include <gtest/gtest.h>
 
 #include <cstdint>

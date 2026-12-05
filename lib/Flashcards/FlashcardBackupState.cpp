@@ -20,8 +20,8 @@ void put32(uint8_t* dst, uint32_t value) {
 }
 
 uint32_t get32(const uint8_t* src) {
-  return static_cast<uint32_t>(src[0]) | (static_cast<uint32_t>(src[1]) << 8) |
-         (static_cast<uint32_t>(src[2]) << 16) | (static_cast<uint32_t>(src[3]) << 24);
+  return static_cast<uint32_t>(src[0]) | (static_cast<uint32_t>(src[1]) << 8) | (static_cast<uint32_t>(src[2]) << 16) |
+         (static_cast<uint32_t>(src[3]) << 24);
 }
 
 void put64(uint8_t* dst, uint64_t value) {
@@ -29,7 +29,9 @@ void put64(uint8_t* dst, uint64_t value) {
   put32(dst + 4, static_cast<uint32_t>(value >> 32));
 }
 
-uint64_t get64(const uint8_t* src) { return static_cast<uint64_t>(get32(src)) | (static_cast<uint64_t>(get32(src + 4)) << 32); }
+uint64_t get64(const uint8_t* src) {
+  return static_cast<uint64_t>(get32(src)) | (static_cast<uint64_t>(get32(src + 4)) << 32);
+}
 
 uint32_t checksum(const uint8_t* data, size_t length) {
   uint32_t hash = 2166136261U;

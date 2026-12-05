@@ -97,7 +97,7 @@ CsvReader::Result CsvReader::readRow(std::vector<std::string>& fields, std::stri
       return Result::Error;
     }
 
-    if (c == ',' ) {
+    if (c == ',') {
       if (!finishField()) return Result::Error;
       continue;
     }

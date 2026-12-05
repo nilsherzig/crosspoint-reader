@@ -7,9 +7,7 @@ namespace {
 constexpr uint64_t LEARNING_FUZZ_SALT = 0xB43A2D7E59C18F61ULL;
 constexpr uint64_t REVIEW_FUZZ_SALT = 0x6C8E9CF570932BD5ULL;
 
-bool validSteps(const LearningSteps* steps) {
-  return steps && steps->count > 0 && steps->count <= MAX_LEARNING_STEPS;
-}
+bool validSteps(const LearningSteps* steps) { return steps && steps->count > 0 && steps->count <= MAX_LEARNING_STEPS; }
 
 void scheduleLearningStep(const LearningSteps& steps, const uint8_t index, const CardPhase phase, const uint64_t seed,
                           CardSchedulingResult& result) {
@@ -25,23 +23,22 @@ void scheduleReview(const SchedulingResult& fsrs, const CardSchedulingOptions& o
   result.phase = CardPhase::Review;
   result.learningStep = 0;
   result.learningDelaySeconds = 0;
-  result.intervalDays = SchedulingFuzzer::fuzzReviewInterval(fsrs.intervalDaysExact, 1,
-                                                             options.maximumIntervalDays, seed ^ REVIEW_FUZZ_SALT);
+  result.intervalDays = SchedulingFuzzer::fuzzReviewInterval(fsrs.intervalDaysExact, 1, options.maximumIntervalDays,
+                                                             seed ^ REVIEW_FUZZ_SALT);
 }
 
 }  // namespace
 
-bool CardScheduler::next(const CardSchedulingState& current, const Rating rating,
-                         const CardSchedulingOptions& options, const uint64_t fuzzSeed,
-                         CardSchedulingResult& result) {
+bool CardScheduler::next(const CardSchedulingState& current, const Rating rating, const CardSchedulingOptions& options,
+                         const uint64_t fuzzSeed, CardSchedulingResult& result) {
   if (!validSteps(options.learningSteps) || !validSteps(options.relearningSteps)) return false;
   if (current.phase < CardPhase::New || current.phase > CardPhase::Relearning) return false;
   if (current.phase != CardPhase::New && !current.initialized) return false;
 
   SchedulingResult fsrs;
   const MemoryState* memory = current.initialized ? &current.memory : nullptr;
-  if (!FsrsScheduler::next(memory, current.elapsedDays, rating, options.desiredRetention,
-                           options.maximumIntervalDays, fsrs)) {
+  if (!FsrsScheduler::next(memory, current.elapsedDays, rating, options.desiredRetention, options.maximumIntervalDays,
+                           fsrs)) {
     return false;
   }
   result.memory = fsrs.memory;

@@ -30,7 +30,7 @@ float reviewDelta(const float intervalDays) {
 }  // namespace
 
 FuzzBounds SchedulingFuzzer::reviewBounds(const float intervalDays, const uint32_t minimumDays,
-                                           const uint32_t maximumDays) {
+                                          const uint32_t maximumDays) {
   const uint32_t minimum = std::min(minimumDays, maximumDays);
   const float bounded = std::clamp(intervalDays, static_cast<float>(minimum), static_cast<float>(maximumDays));
   const float delta = reviewDelta(bounded);
@@ -43,7 +43,7 @@ FuzzBounds SchedulingFuzzer::reviewBounds(const float intervalDays, const uint32
 }
 
 uint32_t SchedulingFuzzer::fuzzReviewInterval(const float intervalDays, const uint32_t minimumDays,
-                                               const uint32_t maximumDays, const uint64_t seed) {
+                                              const uint32_t maximumDays, const uint64_t seed) {
   const FuzzBounds bounds = reviewBounds(intervalDays, minimumDays, maximumDays);
   return selectInclusive(bounds.lower, bounds.upper, seed);
 }
