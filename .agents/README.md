@@ -28,7 +28,7 @@ home rather than restoring `.skills/` or duplicating the root policy.
 - `git-workflow.md`: repository context, branches, commits, and publication controls
 - `generated-files-cache.md`: generated sources, i18n, local artifacts, and cache formats
 
-## Mandatory firmware review
+## Firmware review on request
 
 `firmware-handoff` dispatches four independent read-only axes:
 
