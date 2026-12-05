@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -13,10 +15,8 @@ enum class UndoBinding : uint8_t { TouchAndSides, Touch, BothSides, SideUp, Side
 inline constexpr uint8_t CARD_FONT_POINT_SIZES[] = {12, 14, 16, 18};
 
 constexpr bool validCardFontPointSize(const uint8_t size) {
-  for (const uint8_t supported : CARD_FONT_POINT_SIZES) {
-    if (size == supported) return true;
-  }
-  return false;
+  return std::any_of(std::begin(CARD_FONT_POINT_SIZES), std::end(CARD_FONT_POINT_SIZES),
+                     [size](const uint8_t supported) { return size == supported; });
 }
 
 struct Fingerprint {

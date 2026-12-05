@@ -101,12 +101,8 @@ void SettingsListActivity::activateIndex(const int index) {
 }
 
 void SettingsListActivity::openSection(const SettingsSection section) {
-  for (size_t i = 0; i < visibleSections_.size(); ++i) {
-    if (visibleSections_[i] == section) {
-      nav.selected = static_cast<int>(i);
-      break;
-    }
-  }
+  const auto found = std::find(visibleSections_.begin(), visibleSections_.end(), section);
+  if (found != visibleSections_.end()) nav.selected = static_cast<int>(found - visibleSections_.begin());
   std::unique_ptr<Activity> activity;
 #if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO
   // Flashcard settings live in their own store, not the shared settings list.
