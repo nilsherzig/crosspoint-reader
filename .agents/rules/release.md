@@ -18,21 +18,21 @@ Three things follow:
 
 ### Release steps
 
-A release publishes a firmware binary. Create one only when the human asks.
+A release publishes a firmware binary. Raise the version only when the human
+asks for a release.
 
 1. Raise `version` under `[crosspoint]` in `platformio.ini` and commit it.
-2. Push `develop`. Nothing runs on a push. To check the commit before the
-   release, start the checks by hand: `gh workflow run ci.yml --ref develop`.
-3. Create the release on that commit:
-   `gh release create <version> -R nilsherzig/crosspoint-reader --target develop --title <version> --notes "<what changed>"`
-4. `release.yml` starts on publication. It runs the format check, cppcheck,
-   and the host tests, checks that the tag equals the `platformio.ini` version,
-   and builds `x4pro-gh_release`. Only when all of that passes does it attach
-   `crosspoint-<version>-x4pro.bin` and `LICENSE`.
-5. Confirm the asset is attached:
+2. Push `develop`. `release.yml` starts on every push to `develop` and stops
+   early when a release for the `platformio.ini` version exists.
+3. Otherwise it runs the format check, cppcheck, and the host tests, and builds
+   `x4pro-gh_release`. Only when all of that passes does it create the release
+   with the tag `<version>` on the pushed commit and attach
+   `crosspoint-<version>-x4pro.bin` and `LICENSE`. The notes are GitHub's
+   generated list of changes.
+4. Confirm the release and its asset:
    `gh api repos/nilsherzig/crosspoint-reader/releases/latest --jq '.tag_name, .assets[].name'`
 
-Until step 4 finishes, the release exists without firmware and the device
-reports no update. The same holds when a check fails: fix the cause, raise the
-version again, and create a new release. The human installs the update on the device from
-Settings → System and checks the result.
+When a check or the build fails, no release is created: fix the cause and push
+again; the version does not need another bump. To run the checks without a
+release, start them by hand: `gh workflow run ci.yml --ref <branch>`. The human
+installs the update on the device from Settings → System and checks the result.

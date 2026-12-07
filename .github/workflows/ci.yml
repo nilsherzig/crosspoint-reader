@@ -1,6 +1,6 @@
 name: CI (build)
 
-# Runs as part of a release (called by release.yml) or when started by hand.
+# Runs before a release is published (called by release.yml) or when started by hand.
 on:
   workflow_call:
   workflow_dispatch:

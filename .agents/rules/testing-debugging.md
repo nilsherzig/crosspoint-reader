@@ -61,9 +61,10 @@ Use serial traces to establish the failure path before changing resources.
 
 ### CI/CD Pipeline Awareness
 
-No workflow runs on a push or a pull request. `ci.yml` holds the format check,
-cppcheck, the host tests, and an `x4pro` firmware build. It runs as part of a
-release, and by hand with `gh workflow run ci.yml --ref develop`. No other
+`ci.yml` holds the format check, cppcheck, the host tests, and an `x4pro`
+firmware build. It runs when a push to `develop` carries a version without a
+release, and by hand with `gh workflow run ci.yml --ref <branch>`. No workflow
+runs on other pushes or on pull requests. No other
 board is built. Preserve pinned core/packages and patches. Releases follow
 [release.md](release.md).
 
