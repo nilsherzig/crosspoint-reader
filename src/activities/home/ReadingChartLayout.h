@@ -32,10 +32,10 @@ constexpr int barHeight(const uint32_t value, const uint32_t scaleMax, const int
 // Smallest round duration, in seconds, that is not below seconds: the top of a chart's scale.
 constexpr uint32_t scaleFor(const uint32_t seconds) {
   constexpr uint32_t STEPS[] = {900, 1800, 3600, 5400, 7200, 10800, 14400, 21600, 28800, 43200, 86400};
-  for (const uint32_t step : STEPS) {
-    if (seconds <= step) return step;
-  }
-  return seconds;
+  constexpr int STEP_COUNT = sizeof(STEPS) / sizeof(STEPS[0]);
+  int index = 0;
+  while (index < STEP_COUNT && STEPS[index] < seconds) ++index;
+  return index < STEP_COUNT ? STEPS[index] : seconds;
 }
 
 }  // namespace readingchart
