@@ -54,6 +54,10 @@ class HomeActivity final : public Activity {
   // First row the list menu draws. Rows that do not fit scroll with the selection.
   // Written by render(), read by the touch grid in loop().
   std::atomic<int> menuFirstRow{0};
+  // False after a swipe scrolled the menu: the rows shown then stay put even with the selection outside them.
+  std::atomic<bool> menuFollowsSelection{true};
+  // Moves the rows shown by one screenful; direction is 1 for later rows, -1 for earlier ones.
+  void scrollMenu(int direction);
 
   struct MenuLayout {
     int top;

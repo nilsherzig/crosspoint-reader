@@ -118,6 +118,18 @@ HomeActivity::MenuLayout HomeActivity::menuLayout() const {
   return layout;
 }
 
+void HomeActivity::scrollMenu(const int direction) {
+  const MenuLayout layout = menuLayout();
+  const int lastFirstRow = layout.rows - layout.visibleRows;
+  if (lastFirstRow <= 0) return;
+  const int current = menuFirstRow.load(std::memory_order_relaxed);
+  const int target = std::clamp(current + direction * layout.visibleRows, 0, lastFirstRow);
+  if (target == current) return;
+  menuFirstRow.store(target, std::memory_order_relaxed);
+  menuFollowsSelection.store(false, std::memory_order_relaxed);
+  requestUpdate();
+}
+
 int HomeActivity::getMenuItemCount() const { return menuSize + static_cast<int>(recentBooks.size()); }
 
 void HomeActivity::loadRecentBooks(int maxBooks) {
@@ -343,6 +355,7 @@ void HomeActivity::onEnter() {
 
   const auto base = static_cast<int>(recentBooks.size());
   selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuIndexOf(initialMenuItem);
+  menuFollowsSelection.store(true, std::memory_order_relaxed);
 
   // Trigger first update
   requestUpdate();
@@ -441,16 +454,23 @@ void HomeActivity::loop() {
   if (!coverGridUi) {
     buttonNavigator.onNext([this, menuCount] {
       selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
+      menuFollowsSelection.store(true, std::memory_order_relaxed);
       requestUpdate();
     });
 
     buttonNavigator.onPrevious([this, menuCount] {
       selectorIndex = ButtonNavigator::previousIndex(selectorIndex, menuCount);
+      menuFollowsSelection.store(true, std::memory_order_relaxed);
       requestUpdate();
     });
   }
 
   const auto swipe = mappedInput.wasSwipe();
+  // On the list home a vertical swipe scrolls the rows, as a touch list does; a tap selects.
+  if (!coverGridUi && (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down)) {
+    scrollMenu(swipe == MappedInputManager::SwipeDir::Up ? 1 : -1);
+    return;
+  }
   if (swipe == MappedInputManager::SwipeDir::Up) {
     selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
     requestUpdate();
@@ -641,10 +661,12 @@ void HomeActivity::render(RenderLock&&) {
   const int selectedRow =
       metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - static_cast<int>(recentBooks.size());
   int firstRow = menuFirstRow.load(std::memory_order_relaxed);
-  if (selectedRow >= 0 && selectedRow < firstRow) {
-    firstRow = selectedRow;
-  } else if (selectedRow >= firstRow + layout.visibleRows) {
-    firstRow = selectedRow - layout.visibleRows + 1;
+  if (menuFollowsSelection.load(std::memory_order_relaxed)) {
+    if (selectedRow >= 0 && selectedRow < firstRow) {
+      firstRow = selectedRow;
+    } else if (selectedRow >= firstRow + layout.visibleRows) {
+      firstRow = selectedRow - layout.visibleRows + 1;
+    }
   }
   firstRow = std::clamp(firstRow, 0, layout.rows - layout.visibleRows);
   menuFirstRow.store(firstRow, std::memory_order_relaxed);
