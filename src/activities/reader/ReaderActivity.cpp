@@ -146,7 +146,8 @@ void ReaderActivity::flushReaderSession() {
   const std::string document = (subscribed || binaryMatch) ? KOReaderDocumentId::calculate(bookPath) : std::string();
   readingSessionLog::append(binaryMatch ? document : KOReaderDocumentId::calculateFromFilename(bookPath), bookPath,
                             getBookTitle(), readerSession.startTime(), readerSession.durationSeconds(),
-                            readerSession.startProgressBp(), readerSession.endProgressBp());
+                            readerSession.startProgressBp(), readerSession.endProgressBp(),
+                            readerSession.readProgressBp(), readerSession.pagesRead(), readerSession.positionBp());
 
   const bool validDocument =
       document.size() == 32 && std::all_of(document.begin(), document.end(), [](const unsigned char c) {
@@ -170,6 +171,12 @@ void ReaderActivity::flushReaderSession() {
     pluginevents::emit(pluginevents::Event::ReaderSession, vars, 8);
   }
   readerSession.reset();
+}
+
+std::string ReaderActivity::sessionLogDocument() const {
+  return KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::BINARY
+             ? KOReaderDocumentId::calculate(bookPath)
+             : KOReaderDocumentId::calculateFromFilename(bookPath);
 }
 
 bool ReaderActivity::handleBackNavigation() {

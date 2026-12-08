@@ -52,6 +52,7 @@
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
+#include "activities/home/ReadingBookActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/settings/TextSettingsActivity.h"
 #include "clippings/ClippingText.h"
@@ -1343,6 +1344,20 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
               jumpToPercent(std::get<PercentResult>(result.data).percent);
             }
           });
+      break;
+    }
+    case EpubReaderMenuActivity::MenuAction::READING_STATS: {
+      // The pages read since the last flush belong in the figures shown.
+      flushReaderSession();
+      auto stats =
+          makeUniqueNoThrow<ReadingBookActivity>(renderer, mappedInput, sessionLogDocument().c_str(),
+                                                 epub ? epub->getTitle().c_str() : "", getProgressBasisPoints());
+      if (!stats) {
+        LOG_ERR("ERS", "OOM: book statistics screen");
+        openReaderMenu();
+        break;
+      }
+      startActivityForResult(std::move(stats), [this](const ActivityResult&) { openReaderMenu(); });
       break;
     }
     case EpubReaderMenuActivity::MenuAction::DICTIONARY: {

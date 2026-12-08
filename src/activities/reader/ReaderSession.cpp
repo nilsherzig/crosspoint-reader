@@ -26,6 +26,9 @@ void ReaderSession::onRenderComplete(const uint32_t monotonicMs, const int64_t t
       }
       duration += contribution;
       endProgress = std::max(endProgress, progress);
+      // Only the page turned counts as read: the anchor is the page before it, wherever a jump put it.
+      readProgress += static_cast<int32_t>(progress) - static_cast<int32_t>(anchorProgress);
+      if (pages < UINT16_MAX) ++pages;
     }
   }
 
@@ -41,6 +44,8 @@ void ReaderSession::reset() {
   anchorEpoch = 0;
   startEpoch = 0;
   duration = 0;
+  readProgress = 0;
+  pages = 0;
   anchorProgress = 0;
   startProgress = 0;
   endProgress = 0;

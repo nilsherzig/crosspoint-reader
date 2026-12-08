@@ -113,9 +113,15 @@ The Home screen is the main entry point to the firmware. From here you can navig
 
 When saved reading progress is available, Lyra shows the percentage and a progress bar below the book title and author.
 
-When the menu has more entries than fit on the screen, it scrolls with the selection and a bar on the right shows the position.
+When the menu has more entries than fit on the screen, a bar on the right shows the position. The buttons move the selection and the list follows it. On the touch screen, swiping up or down moves the list by one screen without changing the selection; tap an entry to open it.
 
-**Reading Stats** shows the measured reading time for today, the last 7 days, the last 30 days and in total, then one row per book with the most recently read book first. A book row shows the time read, the progress, the reading time left at the pace of that book so far, and the days left at its average reading time per day. Only pages that stay open for at least 2 seconds before a forward page turn count. The same history is on the **Stats** page of the [web interface](#35-file-transfer-screen).
+**Reading Stats** opens on the current month: the reading time of the month, the number of days with reading, and one bar per day. The arrows beside the month name step to other months. Below the chart, **Books** opens the list of all books, and each day with reading opens that day.
+
+The day view shows the reading time of the day, one bar per hour, and the books read that day with their time span. The arrows step to the previous and next day with reading.
+
+A book opens its details: progress, time read, time left and days left at the average reading time per reading day; the pace per page and per percent with the pages left; and the number of sessions, days read, the averages per session and per reading day, and the first and last day. The same view is in the reader menu as **Reading Stats**.
+
+Only pages that stay open for at least 2 seconds before a forward page turn count. The pace is measured over those pages alone, so following a footnote link or jumping through the table of contents does not change the estimate. Estimates appear after five counted pages and one percent of the book. Sessions recorded by older firmware are used only where their start and end positions are consistent with the progress of the book. The same history is on the **Stats** page of the [web interface](#35-file-transfer-screen).
 
 ### 3.2 Reading Mode
 

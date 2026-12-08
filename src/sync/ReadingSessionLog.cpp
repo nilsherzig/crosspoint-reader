@@ -86,7 +86,8 @@ bool saveOffset(const std::string& account, const size_t offset) {
 
 bool readingSessionLog::append(const std::string& document, const std::string& bookPath, const std::string& title,
                                const int64_t startTime, const uint32_t seconds, const uint16_t startProgressBp,
-                               const uint16_t endProgressBp) {
+                               const uint16_t endProgressBp, const uint32_t readProgressBp, const uint16_t pages,
+                               const uint16_t positionBp) {
   if (!isDocumentId(document.c_str())) return false;
   JsonDocument doc;
   doc["doc"] = document;
@@ -95,6 +96,9 @@ bool readingSessionLog::append(const std::string& document, const std::string& b
   doc["tz"] = utcOffsetMinutes(static_cast<time_t>(startTime));
   doc["from"] = startProgressBp;
   doc["to"] = endProgressBp;
+  doc["read"] = readProgressBp;
+  doc["pages"] = pages;
+  doc["pos"] = positionBp;
   doc["title"] = title.substr(0, utf8SafeTruncateBuffer(title.data(), std::min<int>(title.size(), MAX_TITLE_BYTES)));
   doc["path"] = bookPath;
   // One spare byte in front for a newline that ends an unfinished line already in the log.
@@ -152,7 +156,12 @@ bool readingSessionLog::forEach(void (*visit)(const Entry& entry, void* context)
                       doc["start"] | static_cast<int64_t>(0),
                       doc["secs"] | static_cast<uint32_t>(0),
                       doc["from"] | static_cast<uint16_t>(0),
-                      doc["to"] | static_cast<uint16_t>(0)};
+                      doc["to"] | static_cast<uint16_t>(0),
+                      static_cast<int16_t>(std::clamp(doc["tz"] | 0, -720, 840)),
+                      doc["read"].is<uint32_t>(),
+                      doc["read"] | static_cast<uint32_t>(0),
+                      doc["pages"] | static_cast<uint16_t>(0),
+                      doc["pos"] | static_cast<uint16_t>(0)};
     if (!isDocumentId(entry.document) || entry.startTime < MIN_START || entry.seconds == 0 ||
         entry.seconds > MAX_SECONDS) {
       continue;

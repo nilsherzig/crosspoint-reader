@@ -16,6 +16,11 @@ class ReaderSession {
   uint32_t durationSeconds() const { return duration; }
   uint16_t startProgressBp() const { return startProgress; }
   uint16_t endProgressBp() const { return endProgress; }
+  // Progress covered by counted forward turns; jumps contribute nothing.
+  uint32_t readProgressBp() const { return readProgress > 0 ? static_cast<uint32_t>(readProgress) : 0; }
+  uint16_t pagesRead() const { return pages; }
+  // Progress of the page shown last.
+  uint16_t positionBp() const { return duration > 0 ? anchorProgress : 0; }
 
  private:
   static uint16_t clampProgress(int progressBp);
@@ -24,6 +29,9 @@ class ReaderSession {
   int64_t anchorEpoch = 0;
   int64_t startEpoch = 0;
   uint32_t duration = 0;
+  // Signed: a page count estimate that grows mid-chapter can move a forward turn backward.
+  int32_t readProgress = 0;
+  uint16_t pages = 0;
   uint16_t anchorProgress = 0;
   uint16_t startProgress = 0;
   uint16_t endProgress = 0;

@@ -119,4 +119,172 @@ TEST(ReaderSession, MonotonicElapsedHandlesMillisWrap) {
   EXPECT_EQ(session.durationSeconds(), 5u);
 }
 
+// --- Progress covered by reading, as opposed to progress between two positions ---------------
+
+// Renders a page that no page turn led to: a link, the chapter list, a percent jump or a sync.
+void jump(ReaderSession& session, uint32_t ms, int64_t epoch, int progress) {
+  session.onRenderComplete(ms, epoch, progress);
+}
+
+TEST(ReaderSession, FootnoteAtTheEndOfTheBookAddsNoReadProgress) {
+  ReaderSession session;
+  anchor(session, 0, 100, 600);
+  turnAndRender(session, true, true, 60000, 160, 650);
+  jump(session, 65000, 165, 9900);                       // footnote link
+  turnAndRender(session, true, true, 75000, 175, 9910);  // the footnote runs onto a second page
+  jump(session, 80000, 180, 650);                        // back to the text
+  turnAndRender(session, true, true, 140000, 240, 700);
+
+  EXPECT_EQ(session.readProgressBp(), 110u);  // 50 + 10 + 50, not 9300
+  EXPECT_EQ(session.pagesRead(), 3u);
+  EXPECT_EQ(session.positionBp(), 700);
+  EXPECT_EQ(session.durationSeconds(), 130u);
+}
+
+TEST(ReaderSession, ChapterListJumpForwardCountsOnlyThePagesTurned) {
+  ReaderSession session;
+  anchor(session, 0, 100, 500);
+  turnAndRender(session, true, true, 30000, 130, 520);
+  jump(session, 40000, 140, 6000);
+  turnAndRender(session, true, true, 70000, 170, 6020);
+  turnAndRender(session, true, true, 100000, 200, 6040);
+
+  EXPECT_EQ(session.readProgressBp(), 60u);
+  EXPECT_EQ(session.pagesRead(), 3u);
+  EXPECT_EQ(session.positionBp(), 6040);
+}
+
+TEST(ReaderSession, JumpBackAndRereadCountsThePagesReadAgain) {
+  ReaderSession session;
+  anchor(session, 0, 100, 5000);
+  turnAndRender(session, true, true, 30000, 130, 5020);
+  jump(session, 40000, 140, 1000);
+  turnAndRender(session, true, true, 70000, 170, 1020);
+  turnAndRender(session, true, true, 100000, 200, 1040);
+
+  EXPECT_EQ(session.readProgressBp(), 60u);
+  EXPECT_EQ(session.pagesRead(), 3u);
+  EXPECT_EQ(session.positionBp(), 1040);  // where the reader is, not the furthest page seen
+}
+
+TEST(ReaderSession, ChapterSkipAddsNoReadProgress) {
+  ReaderSession session;
+  anchor(session, 0, 100, 1000);
+  turnAndRender(session, true, true, 30000, 130, 1020);
+  session.noteTurn(false, true);  // the owner reports a skip as not forward
+  session.onRenderComplete(40000, 140, 3000);
+  turnAndRender(session, true, true, 70000, 170, 3020);
+
+  EXPECT_EQ(session.readProgressBp(), 40u);
+  EXPECT_EQ(session.pagesRead(), 2u);
+}
+
+TEST(ReaderSession, SyncedPositionFromAnotherDeviceAddsNoReadProgress) {
+  ReaderSession session;
+  anchor(session, 0, 100, 200);
+  turnAndRender(session, true, true, 30000, 130, 220);
+  jump(session, 31000, 131, 4500);  // remote position applied
+  turnAndRender(session, true, true, 61000, 161, 4520);
+
+  EXPECT_EQ(session.readProgressBp(), 40u);
+  EXPECT_EQ(session.positionBp(), 4520);
+}
+
+TEST(ReaderSession, LookingAtTheEndOfTheBookAndReturningAddsNoReadProgress) {
+  ReaderSession session;
+  anchor(session, 0, 100, 1300);
+  turnAndRender(session, true, true, 30000, 130, 1320);
+  jump(session, 40000, 140, 10000);
+  jump(session, 50000, 150, 1320);
+  turnAndRender(session, true, true, 80000, 180, 1340);
+
+  EXPECT_EQ(session.readProgressBp(), 40u);
+  EXPECT_EQ(session.positionBp(), 1340);
+}
+
+TEST(ReaderSession, SessionThatEndsInsideAFootnoteKeepsItsReadProgressSmall) {
+  ReaderSession session;
+  anchor(session, 0, 100, 600);
+  turnAndRender(session, true, true, 30000, 130, 620);
+  jump(session, 35000, 135, 9900);
+  turnAndRender(session, true, true, 45000, 145, 9910);
+
+  EXPECT_EQ(session.readProgressBp(), 30u);
+  EXPECT_EQ(session.pagesRead(), 2u);
+}
+
+TEST(ReaderSession, PagesFlippedInUnderTwoSecondsAreNotRead) {
+  ReaderSession session;
+  anchor(session, 0, 100, 1000);
+  turnAndRender(session, true, true, 30000, 130, 1020);
+  turnAndRender(session, true, true, 31000, 131, 1040);  // flipped past
+  turnAndRender(session, true, true, 32000, 132, 1060);  // flipped past
+  turnAndRender(session, true, true, 62000, 162, 1080);
+
+  EXPECT_EQ(session.readProgressBp(), 40u);
+  EXPECT_EQ(session.pagesRead(), 2u);
+  EXPECT_EQ(session.positionBp(), 1080);
+}
+
+TEST(ReaderSession, BackwardAndFailedTurnsAddNoPages) {
+  ReaderSession session;
+  anchor(session, 0, 100, 1000);
+  turnAndRender(session, true, true, 30000, 130, 1020);
+  turnAndRender(session, false, true, 60000, 160, 1000);
+  turnAndRender(session, true, false, 90000, 190, 1000);
+
+  EXPECT_EQ(session.readProgressBp(), 20u);
+  EXPECT_EQ(session.pagesRead(), 1u);
+  EXPECT_EQ(session.positionBp(), 1000);
+}
+
+TEST(ReaderSession, ShrinkingPageEstimateNeverMakesReadProgressNegative) {
+  ReaderSession session;
+  anchor(session, 0, 100, 1000);
+  // The chapter's page count estimate grows while it is laid out, so the same place reads as less progress.
+  turnAndRender(session, true, true, 30000, 130, 990);
+  EXPECT_EQ(session.readProgressBp(), 0u);
+  EXPECT_EQ(session.pagesRead(), 1u);
+
+  turnAndRender(session, true, true, 60000, 160, 1010);
+  EXPECT_EQ(session.readProgressBp(), 10u);  // net of both turns
+}
+
+TEST(ReaderSession, ReadProgressIsIndependentOfStartAndEndProgress) {
+  ReaderSession session;
+  anchor(session, 0, 100, 600);
+  turnAndRender(session, true, true, 30000, 130, 620);
+  jump(session, 35000, 135, 9900);
+  turnAndRender(session, true, true, 45000, 145, 9910);
+
+  // from/to keep their meaning for the server: first counted page and furthest page.
+  EXPECT_EQ(session.startProgressBp(), 600);
+  EXPECT_EQ(session.endProgressBp(), 9910);
+  EXPECT_EQ(session.readProgressBp(), 30u);
+}
+
+TEST(ReaderSession, ResetClearsReadProgressPagesAndPosition) {
+  ReaderSession session;
+  anchor(session, 0, 100, 1000);
+  turnAndRender(session, true, true, 30000, 130, 1020);
+  session.reset();
+
+  EXPECT_EQ(session.readProgressBp(), 0u);
+  EXPECT_EQ(session.pagesRead(), 0u);
+  EXPECT_EQ(session.positionBp(), 0);
+}
+
+TEST(ReaderSession, PlainReadingMatchesTheDistanceBetweenStartAndEnd) {
+  ReaderSession session;
+  anchor(session, 0, 100, 1000);
+  for (int page = 1; page <= 20; ++page) {
+    turnAndRender(session, true, true, page * 30000u, 100 + page * 30, 1000 + page * 15);
+  }
+
+  EXPECT_EQ(session.readProgressBp(), 300u);
+  EXPECT_EQ(session.readProgressBp(), static_cast<uint32_t>(session.endProgressBp() - session.startProgressBp()));
+  EXPECT_EQ(session.pagesRead(), 20u);
+  EXPECT_EQ(session.positionBp(), 1300);
+}
+
 }  // namespace

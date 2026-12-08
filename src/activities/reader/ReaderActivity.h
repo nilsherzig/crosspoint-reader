@@ -70,6 +70,8 @@ class ReaderActivity : public Activity {
   void disableFastInitialRefresh();
   void notePageTurn(bool forward, bool succeeded);
   void flushReaderSession();
+  // The id this book's sessions carry in the reading session log.
+  std::string sessionLogDocument() const;
 
  public:
   ~ReaderActivity() override = default;
