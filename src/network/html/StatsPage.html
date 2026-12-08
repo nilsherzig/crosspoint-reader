@@ -5,20 +5,64 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Reading Stats - CrossPoint Reader</title>
     <style>
-      .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
-      .stat { border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; }
-      .stat-label { color: var(--label-color); font-size: 12px; }
-      .stat-value { font-size: 20px; font-weight: 600; margin-top: 4px; }
-      .day-chart { display: flex; align-items: flex-end; gap: 3px; height: 140px; }
-      .day-bar { flex: 1; min-height: 1px; background: var(--accent-color); border-radius: 2px 2px 0 0; }
-      .day-bar.empty { background: var(--border-color); }
-      .day-axis { display: flex; justify-content: space-between; color: var(--label-color); font-size: 12px; margin-top: 6px; }
-      .stats-scroll { overflow-x: auto; }
-      .stats-table { width: 100%; border-collapse: collapse; }
-      .stats-table th, .stats-table td { padding: 8px 10px; border-bottom: 1px solid var(--border-color); text-align: right; white-space: nowrap; }
-      .stats-table th { color: var(--label-color); font-size: 12px; font-weight: 500; }
-      .stats-table th:first-child, .stats-table td:first-child { text-align: left; white-space: normal; }
-      .stats-note { color: var(--label-color); font-size: 13px; margin: 12px 0 0; }
+      .stats-head { display: flex; align-items: center; gap: 8px; }
+      .stats-head h2 { flex: 1; margin: 0; text-align: center; }
+      .stats-step { width: 40px; height: 40px; border: 1px solid var(--control-border); border-radius: 8px;
+                    background: transparent; color: var(--font-color); font-size: 20px; line-height: 1; }
+      .stats-step:hover:not(:disabled) { background: var(--accent-color-10); }
+      .stats-step:disabled { visibility: hidden; }
+      .stats-summary { margin: 12px 0 20px; text-align: center; color: var(--label-color); }
+      .stats-summary strong { color: var(--font-color); font-size: 20px; font-weight: 600; margin-right: 6px; }
+
+      .chart-scale { display: flex; justify-content: flex-end; border-bottom: 1px solid var(--border-color);
+                     color: var(--label-color); font-size: 12px; padding-bottom: 2px; }
+      .month-bars { display: flex; align-items: stretch; height: 150px; border-bottom: 1px solid var(--font-color); }
+      .month-bar { flex: 1; min-width: 0; display: flex; align-items: flex-end; padding: 0 1px; border: 0;
+                   background: transparent; }
+      .month-bar span { display: block; width: 100%; background: var(--accent-color); border-radius: 2px 2px 0 0; }
+      .month-bar:hover span { background: var(--accent-hover-color); }
+      .month-bar[aria-pressed="true"] span { background: var(--font-color); }
+      .month-bar[aria-pressed="true"] { background: var(--accent-color-10); }
+      .month-axis { display: flex; color: var(--label-color); font-size: 12px; margin-top: 4px; }
+      .month-axis span { flex: 1; min-width: 0; text-align: center; white-space: nowrap; }
+      .month-axis .is-today { color: var(--font-color); font-weight: 600; }
+
+      .day-track { position: relative; height: 36px; margin-top: 4px; border: 1px solid var(--border-color);
+                   border-radius: 4px;
+                   /* A hairline every six hours. */
+                   background: repeating-linear-gradient(to right, transparent 0, transparent calc(25% - 1px),
+                                                         var(--border-color) calc(25% - 1px), var(--border-color) 25%); }
+      .day-segment { position: absolute; top: 0; bottom: 0; min-width: 2px; background: var(--accent-color); }
+      .day-track.is-filtered .day-segment:not(.is-current) { opacity: .25; }
+      .day-axis { display: flex; justify-content: space-between; color: var(--label-color); font-size: 12px;
+                  margin-top: 4px; }
+
+      .stats-rows { list-style: none; margin: 16px 0 0; padding: 0; }
+      .stats-rows li { border-top: 1px solid var(--border-color); }
+      .stats-row { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 10px 4px; border: 0;
+                   background: transparent; color: inherit; font-size: inherit; text-align: left; }
+      .stats-row:hover { background: var(--accent-color-10); }
+      .stats-row .row-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .stats-row .row-meta { color: var(--label-color); font-size: 13px; white-space: nowrap; }
+      .stats-row .row-value { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+      .book-progress { height: 3px; margin: 0 4px; background: var(--border-color); }
+      .book-progress span { display: block; height: 100%; background: var(--accent-color); }
+      .book-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 32px;
+                     padding: 16px 4px 24px; }
+      .book-detail h3 { margin: 0 0 4px; color: var(--label-color); font-size: 12px; font-weight: 600;
+                        letter-spacing: .04em; text-transform: uppercase; }
+      .book-detail dl { margin: 0; }
+      .book-detail dl div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0;
+                            border-bottom: 1px solid var(--border-color); }
+      .book-detail dt { color: var(--label-color); }
+      .book-detail dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+      .book-note { grid-column: 1 / -1; margin: 0; color: var(--label-color); font-size: 13px; }
+      .stats-note { color: var(--label-color); font-size: 13px; margin: 16px 0 0; }
+      @media (max-width: 640px) {
+        .stats-row .row-meta { display: none; }
+        .month-bars { height: 120px; }
+      }
     </style>
   <link rel="stylesheet" href="/assets/web.css" />
   <link rel="icon" type="image/svg+xml" href="/assets/crosspoint-icon.svg" />
@@ -27,32 +71,72 @@
     <!--#include file="shared/Header.html.inc" -->
 <main class="page-content">
 
-    <div class="card">
-      <h2>Reading Time</h2>
-      <div id="totals" class="stat-grid"><p class="empty-state">Loading...</p></div>
+    <div class="card" id="statusCard">
+      <p class="empty-state" id="status">Loading the reading history…</p>
     </div>
 
-    <div class="card">
-      <h2>Last 30 Days</h2>
-      <div id="days" class="day-chart"></div>
-      <div id="dayAxis" class="day-axis"></div>
-    </div>
+    <section class="card" id="monthCard" hidden>
+      <div class="stats-head">
+        <button type="button" class="stats-step" id="monthBack" aria-label="Earlier month">&#8249;</button>
+        <h2 id="monthTitle"></h2>
+        <button type="button" class="stats-step" id="monthForward" aria-label="Later month">&#8250;</button>
+      </div>
+      <p class="stats-summary" id="monthSummary"></p>
+      <div class="chart-scale" id="monthScale"></div>
+      <div class="month-bars" id="monthBars" role="group" aria-label="Reading time per day; select a day for its hours"></div>
+      <div class="month-axis" id="monthAxis" aria-hidden="true"></div>
+    </section>
 
-    <div class="card">
+    <section class="card" id="dayCard" hidden>
+      <div class="stats-head">
+        <button type="button" class="stats-step" id="dayBack" aria-label="Previous day with reading time">&#8249;</button>
+        <h2 id="dayTitle"></h2>
+        <button type="button" class="stats-step" id="dayForward" aria-label="Next day with reading time">&#8250;</button>
+      </div>
+      <p class="stats-summary" id="daySummary"></p>
+      <div class="day-track" id="dayTrack" role="img"></div>
+      <div class="day-axis" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+      <ul class="stats-rows" id="dayBooks"></ul>
+    </section>
+
+    <section class="card" id="booksCard" hidden>
       <h2>Books</h2>
-      <div id="books" class="stats-scroll"></div>
-      <p class="stats-note">Time left uses the reading pace of this book so far. Days left assumes the average reading time per day between its first and last session.</p>
-    </div>
+      <ul class="stats-rows" id="books"></ul>
+      <p class="stats-note" id="allTime"></p>
+    </section>
 
 </main>
 <!--#include file="shared/Footer.html.inc" -->
   <script>
     const DAY = 86400;
+    const UNKNOWN = '–';
 
     function formatDuration(seconds) {
       const minutes = Math.round(seconds / 60);
-      return minutes >= 60 ? Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min' : minutes + ' min';
+      if (minutes < 60) return minutes + ' min';
+      return Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + (minutes % 60) + ' min' : '');
     }
+
+    // For times too short for formatDuration, such as the time per page.
+    function formatShortDuration(seconds) {
+      seconds = Math.round(seconds);
+      if (seconds >= 600) return formatDuration(seconds);
+      return seconds >= 60 ? Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s' : seconds + ' s';
+    }
+
+    function formatClock(secondOfDay) {
+      const minutes = Math.floor(secondOfDay / 60);
+      return String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+    }
+
+    // Days are counted from 1970-01-01 in the UTC offset stored with each session, as on the device,
+    // so a session keeps its day whatever time zone this browser is in.
+    function dayDate(day) { return new Date(day * DAY * 1000); }
+    function formatDay(day, options) {
+      return new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', ...options }).format(dayDate(day));
+    }
+    function monthIndex(day) { const d = dayDate(day); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }
+    function monthFirstDay(index) { return Date.UTC(Math.floor(index / 12), index % 12, 1) / 1000 / DAY; }
 
     function element(tag, className, text) {
       const node = document.createElement(tag);
@@ -75,130 +159,330 @@
       return sessions;
     }
 
-    // Same estimate as the device: see ReadingStats.cpp.
+    // The parts of a session on each local day it covers, split at midnight.
+    function dayParts(session) {
+      const parts = [];
+      const local = session.start + (session.tz || 0) * 60;
+      let day = Math.floor(local / DAY);
+      let second = local - day * DAY;
+      let left = session.secs;
+      while (left > 0) {
+        const part = Math.min(left, DAY - second);
+        parts.push({ day, second, seconds: part, session });
+        left -= part;
+        second = 0;
+        day++;
+      }
+      return parts;
+    }
+
+    // Same figures as the device: see ReadingStats.cpp.
     function summarizeBooks(sessions) {
       const books = new Map();
       for (const s of sessions) {
         let book = books.get(s.doc);
         if (!book) {
-          book = { title: '', seconds: 0, sessions: 0, first: s.start, last: 0, progress: 0, paceSeconds: 0, paceBp: 0 };
+          book = { doc: s.doc, title: '', seconds: 0, sessions: 0, first: s.start, last: 0, progress: 0, pages: 0,
+                   measuredSeconds: 0, measuredBp: 0, legacySeconds: 0, legacyBp: 0, legacyFrom: 0, days: new Set() };
           books.set(s.doc, book);
         }
         book.seconds += s.secs;
         book.sessions++;
-        if (s.to > s.from) {
-          book.paceSeconds += s.secs;
-          book.paceBp += s.to - s.from;
+        book.days.add(Math.floor((s.start + (s.tz || 0) * 60) / DAY));
+        // Lines with "read" carry the progress covered by page turns. Older lines only have the
+        // range from first to furthest page, which a jump widens without any reading.
+        const measured = typeof s.read === 'number';
+        if (measured) {
+          book.measuredSeconds += s.secs;
+          book.measuredBp += s.read;
+          book.pages += s.pages || 0;
+        } else if (s.to > s.from) {
+          book.legacyFrom = book.legacyBp === 0 ? s.from : Math.min(book.legacyFrom, s.from);
+          book.legacySeconds += s.secs;
+          book.legacyBp += s.to - s.from;
         }
         book.first = Math.min(book.first, s.start);
         if (s.start >= book.last) {
           book.last = s.start;
-          book.progress = s.to || 0;
+          book.lastTz = s.tz || 0;
+          book.progress = (measured ? s.pos : s.to) || 0;
           book.title = s.title || s.path || book.title || s.doc;
         }
       }
       for (const book of books.values()) {
-        book.days = Math.floor((book.last - book.first) / DAY) + 1;
-        book.perDay = book.seconds / book.days;
-        const known = book.paceBp >= 100 && book.progress < 10000;
-        book.remaining = known ? (10000 - book.progress) * book.paceSeconds / book.paceBp : 0;
-        book.remainingDays = book.remaining > 0 ? Math.ceil(book.remaining / book.perDay) : 0;
+        const spanDays = Math.floor((book.last - book.first) / DAY) + 1;
+        // Older ranges that exceed the distance to the current position contain a jump or a reread.
+        const legacyUsable = book.legacyBp > 0 && book.progress >= book.legacyFrom &&
+                             book.legacyBp <= book.progress - book.legacyFrom + 100;
+        const paceSeconds = book.measuredSeconds + (legacyUsable ? book.legacySeconds : 0);
+        const paceBp = book.measuredBp + (legacyUsable ? book.legacyBp : 0);
+        const left = 10000 - book.progress;
+        book.finished = left <= 0;
+        book.perPercent = paceBp >= 100 ? paceSeconds * 100 / paceBp : 0;
+        book.remaining = paceBp >= 100 && left > 0 ? left * paceSeconds / paceBp : 0;
+        book.remainingDays = book.remaining > 0 ? Math.ceil(book.remaining * spanDays / book.seconds) : 0;
+        book.perPage = book.pages >= 5 ? book.measuredSeconds / book.pages : 0;
+        book.pagesLeft = book.pages >= 5 && book.measuredBp >= 100 && left > 0
+          ? Math.floor(left * book.pages / book.measuredBp) : 0;
       }
       return [...books.values()].sort((a, b) => b.last - a.last);
     }
 
-    function renderTotals(sessions) {
-      const midnight = new Date();
-      midnight.setHours(0, 0, 0, 0);
-      const dayStart = midnight.getTime() / 1000;
-      const since = (start) => sessions.reduce((sum, s) => sum + (s.start >= start ? s.secs : 0), 0);
-      const total = since(0);
-      const readDays = new Set(sessions.map((s) => new Date(s.start * 1000).toDateString())).size;
-      const totals = document.getElementById('totals');
-      totals.replaceChildren();
-      const add = (label, value) => {
-        const stat = element('div', 'stat');
-        stat.append(element('div', 'stat-label', label), element('div', 'stat-value', value));
-        totals.append(stat);
+    // Smallest round duration that is not below seconds: the top of the month chart's scale.
+    function scaleFor(seconds) {
+      for (const step of [900, 1800, 3600, 5400, 7200, 10800, 14400, 21600, 28800, 43200, 86400]) {
+        if (seconds <= step) return step;
+      }
+      return seconds;
+    }
+
+    const state = { parts: [], byDay: new Map(), books: [], month: 0, day: null, today: 0, openBook: null };
+
+    function activeDays() { return [...state.byDay.keys()].sort((a, b) => a - b); }
+
+    function showMonth(index) {
+      state.month = index;
+      const first = monthFirstDay(index);
+      const count = monthFirstDay(index + 1) - first;
+      const days = activeDays();
+      const lastMonth = Math.max(monthIndex(days[days.length - 1]), monthIndex(state.today));
+      document.getElementById('monthBack').disabled = index <= monthIndex(days[0]);
+      document.getElementById('monthForward').disabled = index >= lastMonth;
+      document.getElementById('monthTitle').textContent = formatDay(first, { month: 'long', year: 'numeric' });
+
+      const values = [];
+      for (let i = 0; i < count; i++) values.push(state.byDay.get(first + i) || 0);
+      const total = values.reduce((sum, value) => sum + value, 0);
+      const read = values.filter((value) => value > 0).length;
+      const summary = document.getElementById('monthSummary');
+      summary.replaceChildren(element('strong', '', formatDuration(total)));
+      summary.append(read === 0 ? 'no reading time in this month'
+        : 'on ' + read + ' of ' + count + ' days · ' + formatDuration(total / read) + ' per reading day');
+
+      const scale = scaleFor(Math.max(...values));
+      document.getElementById('monthScale').textContent = formatDuration(scale);
+      const bars = document.getElementById('monthBars');
+      const axis = document.getElementById('monthAxis');
+      bars.replaceChildren();
+      axis.replaceChildren();
+      values.forEach((value, i) => {
+        const day = first + i;
+        const bar = element('button', 'month-bar');
+        bar.type = 'button';
+        const label = formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' +
+                      (value ? formatDuration(value) : 'no reading time');
+        bar.title = label;
+        bar.setAttribute('aria-label', label);
+        bar.setAttribute('aria-pressed', String(day === state.day));
+        const fill = element('span');
+        // Any reading time stays visible.
+        fill.style.height = value ? Math.max(2, value / scale * 100) + '%' : '0';
+        bar.append(fill);
+        bar.addEventListener('click', () => showDay(day));
+        bars.append(bar);
+        const tick = element('span', day === state.today ? 'is-today' : '', i % 7 === 0 ? String(i + 1) : '');
+        axis.append(tick);
+      });
+    }
+
+    function showDay(day) {
+      state.day = day;
+      if (monthIndex(day) !== state.month) showMonth(monthIndex(day));
+      for (const bar of document.getElementById('monthBars').children) bar.setAttribute('aria-pressed', 'false');
+      const pressed = document.getElementById('monthBars').children[day - monthFirstDay(state.month)];
+      if (pressed) pressed.setAttribute('aria-pressed', 'true');
+
+      const days = activeDays();
+      const earlier = days.filter((d) => d < day).pop();
+      const later = days.find((d) => d > day);
+      const back = document.getElementById('dayBack');
+      const forward = document.getElementById('dayForward');
+      back.disabled = earlier === undefined;
+      forward.disabled = later === undefined;
+      back.onclick = () => showDay(earlier);
+      forward.onclick = () => showDay(later);
+
+      const parts = state.parts.filter((part) => part.day === day);
+      const total = parts.reduce((sum, part) => sum + part.seconds, 0);
+      document.getElementById('dayTitle').textContent = formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' });
+      const summary = document.getElementById('daySummary');
+      summary.replaceChildren(element('strong', '', formatDuration(total)));
+      if (total === 0) summary.append('no reading time on this day');
+
+      const track = document.getElementById('dayTrack');
+      track.replaceChildren();
+      track.classList.remove('is-filtered');
+      const byBook = new Map();
+      for (const part of parts) {
+        const segment = element('div', 'day-segment');
+        segment.style.left = part.second / DAY * 100 + '%';
+        segment.style.width = part.seconds / DAY * 100 + '%';
+        segment.dataset.doc = part.session.doc;
+        segment.title = formatClock(part.second) + ' · ' + formatDuration(part.seconds) + ' · ' +
+                        (part.session.title || part.session.doc);
+        track.append(segment);
+        let row = byBook.get(part.session.doc);
+        if (!row) {
+          row = { doc: part.session.doc, title: '', seconds: 0, from: part.second, to: 0 };
+          byBook.set(part.session.doc, row);
+        }
+        row.title = part.session.title || row.title || part.session.doc;
+        row.seconds += part.seconds;
+        row.from = Math.min(row.from, part.second);
+        row.to = Math.max(row.to, Math.min(part.second + part.seconds, DAY - 60));
+      }
+      track.setAttribute('aria-label', parts.length
+        ? 'Reading time over the day, from ' + formatClock(Math.min(...parts.map((p) => p.second)))
+        : 'No reading time on this day');
+
+      const list = document.getElementById('dayBooks');
+      list.replaceChildren();
+      const highlight = (doc) => {
+        track.classList.toggle('is-filtered', doc !== null);
+        for (const segment of track.children) segment.classList.toggle('is-current', segment.dataset.doc === doc);
       };
-      add('Today', formatDuration(since(dayStart)));
-      add('Last 7 days', formatDuration(since(dayStart - 6 * DAY)));
-      add('Last 30 days', formatDuration(since(dayStart - 29 * DAY)));
-      add('Total', formatDuration(total));
-      add('Sessions', String(sessions.length));
-      add('Average per reading day', formatDuration(readDays ? total / readDays : 0));
+      for (const row of [...byBook.values()].sort((a, b) => a.from - b.from)) {
+        const item = element('li');
+        const button = element('button', 'stats-row');
+        button.type = 'button';
+        button.append(element('span', 'row-title', row.title),
+                      element('span', 'row-meta', formatClock(row.from) + '–' + formatClock(row.to)),
+                      element('span', 'row-value', formatDuration(row.seconds)));
+        // Shows which stretches of the day belong to this book.
+        button.addEventListener('mouseenter', () => highlight(row.doc));
+        button.addEventListener('focus', () => highlight(row.doc));
+        button.addEventListener('mouseleave', () => highlight(null));
+        button.addEventListener('blur', () => highlight(null));
+        button.addEventListener('click', () => openBook(row.doc, true));
+        item.append(button);
+        list.append(item);
+      }
     }
 
-    function renderDays(sessions) {
-      const days = [];
-      const cursor = new Date();
-      cursor.setHours(0, 0, 0, 0);
-      cursor.setDate(cursor.getDate() - 29);
-      for (let i = 0; i < 30; i++) {
-        days.push({ key: cursor.toDateString(), label: cursor.toLocaleDateString(), seconds: 0 });
-        cursor.setDate(cursor.getDate() + 1);
+    function bookDetail(book) {
+      const detail = element('div', 'book-detail');
+      let group;
+      const section = (title) => {
+        const column = element('div');
+        column.append(element('h3', '', title));
+        group = element('dl');
+        column.append(group);
+        detail.append(column);
+      };
+      const add = (label, value) => {
+        const row = element('div');
+        row.append(element('dt', '', label), element('dd', '', value));
+        group.append(row);
+      };
+      const lastDay = Math.floor((book.last + book.lastTz * 60) / DAY);
+      const dateOptions = { day: 'numeric', month: 'long', year: 'numeric' };
+
+      section('Progress');
+      add('Progress', Math.floor(book.progress / 100) + '%');
+      add('Time read', formatDuration(book.seconds));
+      if (!book.finished) {
+        add('Time left', book.remaining ? formatDuration(book.remaining) : UNKNOWN);
+        if (book.remaining) add('Days left at this rate', 'about ' + book.remainingDays);
       }
-      const byKey = new Map(days.map((day) => [day.key, day]));
-      for (const s of sessions) {
-        const day = byKey.get(new Date(s.start * 1000).toDateString());
-        if (day) day.seconds += s.secs;
+
+      section('Pace');
+      add('Per page', book.perPage ? formatShortDuration(book.perPage) : UNKNOWN);
+      add('Per percent', book.perPercent ? formatShortDuration(book.perPercent) : UNKNOWN);
+      if (book.pagesLeft) add('Pages left', 'about ' + book.pagesLeft);
+      if (book.pages) add('Pages read', String(book.pages));
+
+      section('Reading habit');
+      add('Sessions', String(book.sessions));
+      add('Days read', String(book.days.size));
+      add('Per session', formatDuration(book.seconds / book.sessions));
+      add('Per reading day', formatDuration(book.seconds / book.days.size));
+      add('First read', formatDay(Math.min(...book.days), dateOptions));
+      add('Last read', formatDay(lastDay, dateOptions));
+
+      if (!book.finished && (!book.remaining || !book.perPage)) {
+        detail.append(element('p', 'book-note',
+          'Figures shown as ' + UNKNOWN + ' appear once a few more pages of this book have been read. ' +
+          'Sessions recorded before pages were counted cannot tell reading from jumping within the book.'));
       }
-      const longest = Math.max(1, ...days.map((day) => day.seconds));
-      const chart = document.getElementById('days');
-      chart.replaceChildren();
-      for (const day of days) {
-        const bar = element('div', day.seconds ? 'day-bar' : 'day-bar empty');
-        bar.style.height = Math.max(1, (day.seconds / longest) * 100) + '%';
-        bar.title = day.label + ': ' + formatDuration(day.seconds);
-        chart.append(bar);
-      }
-      const axis = document.getElementById('dayAxis');
-      axis.replaceChildren(element('span', '', days[0].label), element('span', '', days[29].label));
+      return detail;
     }
 
-    function renderBooks(books) {
-      const container = document.getElementById('books');
-      const table = element('table', 'stats-table');
-      const head = element('tr');
-      for (const title of ['Book', 'Time read', 'Sessions', 'Progress', 'Per day', 'Time left', 'Days left', 'Last read']) {
-        head.append(element('th', '', title));
+    function renderBooks() {
+      const list = document.getElementById('books');
+      list.replaceChildren();
+      for (const book of state.books) {
+        const item = element('li');
+        const open = state.openBook === book.doc;
+        const button = element('button', 'stats-row');
+        button.type = 'button';
+        button.setAttribute('aria-expanded', String(open));
+        const percent = Math.floor(book.progress / 100) + '%';
+        const meta = book.finished ? percent : book.remaining ? percent + ' · ' + formatDuration(book.remaining) + ' left'
+                                                              : percent;
+        button.append(element('span', 'row-title', book.title), element('span', 'row-meta', meta),
+                      element('span', 'row-value', formatDuration(book.seconds)));
+        button.addEventListener('click', () => openBook(open ? null : book.doc, false));
+        const progress = element('div', 'book-progress');
+        const fill = element('span');
+        fill.style.width = Math.min(100, book.progress / 100) + '%';
+        progress.append(fill);
+        item.append(button, progress);
+        if (open) item.append(bookDetail(book));
+        item.dataset.doc = book.doc;
+        list.append(item);
       }
-      table.append(head);
-      for (const book of books) {
-        const row = element('tr');
-        row.append(
-          element('td', '', book.title),
-          element('td', '', formatDuration(book.seconds)),
-          element('td', '', String(book.sessions)),
-          element('td', '', Math.floor(book.progress / 100) + '%'),
-          element('td', '', formatDuration(book.perDay)),
-          element('td', '', book.remaining > 0 ? formatDuration(book.remaining) : '-'),
-          element('td', '', book.remaining > 0 ? String(book.remainingDays) : '-'),
-          element('td', '', new Date(book.last * 1000).toLocaleDateString())
-        );
-        table.append(row);
+    }
+
+    function openBook(doc, scroll) {
+      state.openBook = doc;
+      renderBooks();
+      if (!doc || !scroll) return;
+      const item = document.querySelector('#books li[data-doc="' + doc + '"]');
+      if (item) {
+        item.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        item.querySelector('button').focus({ preventScroll: true });
       }
-      container.replaceChildren(table);
+    }
+
+    function showStatus(message) {
+      document.getElementById('status').textContent = message;
+      document.getElementById('statusCard').hidden = false;
     }
 
     async function loadStats() {
+      let sessions;
       try {
         const response = await fetch('/api/reading-sessions');
         if (!response.ok) throw new Error('HTTP ' + response.status);
-        const sessions = parseSessions(await response.text());
-        if (sessions.length === 0) {
-          document.getElementById('totals').replaceChildren(element('p', 'empty-state', 'No reading time recorded yet.'));
-          document.getElementById('books').replaceChildren(element('p', 'empty-state', 'No books yet.'));
-          return;
-        }
-        renderTotals(sessions);
-        renderDays(sessions);
-        renderBooks(summarizeBooks(sessions));
+        sessions = parseSessions(await response.text());
       } catch (err) {
-        document.getElementById('totals').replaceChildren(
-          element('p', 'empty-state', 'Could not load the reading history: ' + err.message)
-        );
+        showStatus('Could not load the reading history: ' + err.message);
+        return;
       }
+      if (sessions.length === 0) {
+        showStatus('No reading time recorded yet. It appears here after the first pages read on the device.');
+        return;
+      }
+
+      state.parts = sessions.flatMap(dayParts);
+      for (const part of state.parts) state.byDay.set(part.day, (state.byDay.get(part.day) || 0) + part.seconds);
+      state.books = summarizeBooks(sessions);
+      const now = new Date();
+      state.today = Math.floor((now.getTime() / 1000 - now.getTimezoneOffset() * 60) / DAY);
+
+      document.getElementById('statusCard').hidden = true;
+      for (const id of ['monthCard', 'dayCard', 'booksCard']) document.getElementById(id).hidden = false;
+      document.getElementById('monthBack').addEventListener('click', () => showMonth(state.month - 1));
+      document.getElementById('monthForward').addEventListener('click', () => showMonth(state.month + 1));
+      // Opens on today when it has reading time, otherwise on the last day that has.
+      const days = activeDays();
+      const openOn = state.byDay.has(state.today) ? state.today : days[days.length - 1];
+      showMonth(monthIndex(openOn));
+      showDay(openOn);
+      renderBooks();
+      const total = sessions.reduce((sum, s) => sum + s.secs, 0);
+      document.getElementById('allTime').textContent =
+        'All time: ' + formatDuration(total) + ' on ' + days.length + ' days, in ' + sessions.length + ' sessions.';
     }
 
     loadStats();

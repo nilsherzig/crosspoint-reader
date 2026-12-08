@@ -307,12 +307,15 @@ curl http://crosspoint.local/api/reading-sessions
 ```
 
 ```json
-{"doc":"0b1e...","start":1796467200,"secs":1260,"tz":60,"from":4120,"to":4480,"title":"Example","path":"/Books/example.epub"}
+{"doc":"0b1e...","start":1796467200,"secs":1260,"tz":60,"from":4120,"to":4480,"read":360,"pages":24,"pos":4480,"title":"Example","path":"/Books/example.epub"}
 ```
 
 `doc` is the sync document id, `start` the Unix time of the first counted page,
 `secs` the active reading seconds, `tz` the UTC offset in minutes, and `from`/`to`
-the whole-book progress in basis points (0..10000).
+the lowest and highest whole-book progress of the session in basis points
+(0..10000). `read` is the progress covered by counted forward page turns, `pages`
+their number, and `pos` the position at the last counted page. Sessions written
+by firmware before 2.0.2 lack these three fields.
 
 ## Font Management API
 
