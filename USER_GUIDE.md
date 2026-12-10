@@ -409,6 +409,7 @@ CrossPoint supports saving multiple OPDS servers and switching between them when
 
 Behavior notes:
 
+- After a book downloads, a dialog offers **Read Now** (selected) to open it, or **Keep Browsing** to return to the catalog.
 - You can store up to 8 OPDS servers.
 - OPDS authentication supports HTTP Basic auth. If you use Calibre Content Server with authentication enabled, set it to Basic (not Digest).
 

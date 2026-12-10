@@ -123,6 +123,9 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   static bool parseUnlockResponse(const std::string& response, LcpWrappedKey* wrapped, int64_t* expiresAt);
   std::string downloadDestination(const OpdsEntry& book) const;
   bool verifyAndRegisterEpub(const std::string& filename);
+  // Book saved by the current download; downloadFinished() offers to open it.
+  std::string downloadedPath;
+  void offerToOpen(std::string path);
   // Fulfilled LCP book awaiting its passphrase (path + parsed license).
   freeink::content::LcpLicense pendingLcpLicense;
   // Raw license JSON, kept verbatim for the /unlock request body.

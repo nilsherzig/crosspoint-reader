@@ -25,6 +25,7 @@
 #include "LcpPassphraseStore.h"
 #include "MappedInputManager.h"
 #include "OpdsTokenStore.h"
+#include "activities/util/ConfirmationActivity.h"
 #include "activities/util/DetailsActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
@@ -310,9 +311,33 @@ void OpdsBookBrowserActivity::startBrowse() {
   fetchFeed(currentPath);
 }
 
-void OpdsBookBrowserActivity::downloadFinished(bool) {
+void OpdsBookBrowserActivity::downloadFinished(const bool cancelled) {
+  std::string path = std::move(downloadedPath);
+  downloadedPath.clear();
+  if (!cancelled && !path.empty()) {
+    offerToOpen(std::move(path));
+    return;
+  }
   // Reload the released catalog (entries were freed for the TLS session).
   startBrowse();
+}
+
+// "Read now" is preselected: Confirm opens the book, Back keeps browsing.
+void OpdsBookBrowserActivity::offerToOpen(std::string path) {
+  auto prompt = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DOWNLOAD_COMPLETE),
+                                                        detailBook.title, tr(STR_KEEP_BROWSING), tr(STR_READ_NOW),
+                                                        /*focusConfirm=*/true);
+  if (!prompt) {
+    startBrowse();
+    return;
+  }
+  startActivityForResult(std::move(prompt), [this, path = std::move(path)](const ActivityResult& result) {
+    if (result.isCancelled) {
+      startBrowse();
+      return;
+    }
+    activityManager.goToReader(path);
+  });
 }
 
 void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
@@ -524,10 +549,12 @@ bool OpdsBookBrowserActivity::verifyAndRegisterEpub(const std::string& filename)
   }
   clearBookCache(filename);
   library::markLibraryIndexDirty();
+  downloadedPath = filename;
   return true;
 }
 
 void OpdsBookBrowserActivity::downloadBook(const OpdsEntry& book) {
+  downloadedPath.clear();
   if (book.lcpLicense) {
     downloadLcpBook(book);
     return;
@@ -759,6 +786,7 @@ void OpdsBookBrowserActivity::promptLcpPassphrase(const bool retry) {
     if (result.isCancelled) {
       // Keep the book: without its key the reader shows the DRM message, and
       // re-downloading the title re-offers the passphrase prompt.
+      downloadedPath.clear();  // not readable yet: do not offer to open it
       downloadFinished(false);
       return;
     }
