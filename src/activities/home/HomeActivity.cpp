@@ -86,9 +86,10 @@ void HomeActivity::buildMenu() {
   menuSize = 0;
   const auto add = [this](const HomeMenuItem item) { menu[menuSize++] = item; };
 #if defined(CROSSPOINT_SIMPLE_UI) && CROSSPOINT_SIMPLE_UI
-  // Simple build: books, downloads from the configured OPDS servers, settings.
+  // Simple build: books, downloads from the configured OPDS servers, file transfer, settings.
   add(HomeMenuItem::LIBRARY);
   add(HomeMenuItem::OPDS_BROWSER);
+  add(HomeMenuItem::FILE_TRANSFER);
   add(HomeMenuItem::SETTINGS_MENU);
 #else
   add(HomeMenuItem::FILE_BROWSER);

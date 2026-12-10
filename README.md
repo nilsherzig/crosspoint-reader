@@ -2,7 +2,7 @@
 
 > [!WARNING]
 > This is a private fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) for the **Xteink X4 Pro**,
-> plus a simple build for one **Xteink X4 Classic** (`x4c-simple`: library, book downloads over OPDS, settings; German UI).
+> plus a simple build for one **Xteink X4 Classic** (`x4c-simple`: library, book downloads over OPDS, file transfer, settings; German UI).
 > Other boards are not supported here, and the rest of this README describes the upstream project.
 > For any other device, use the [upstream releases](https://github.com/crosspoint-reader/crosspoint-reader/releases).
 
