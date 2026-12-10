@@ -2,7 +2,7 @@
 
 ### Hardware Specs
 
-This fork supports one device, the Xteink X4 Pro (`pio run -e x4pro`,
+The fork's main device is the Xteink X4 Pro (`pio run -e x4pro`,
 `-DFREEINK_DEVICE_X4PRO=1`):
 
 * MCU: ESP32-S3, dual-core Xtensa LX7
@@ -15,7 +15,15 @@ This fork supports one device, the Xteink X4 Pro (`pio run -e x4pro`,
 
 Check `platformio.ini`, the SDK `BoardConfig`, `lib/hal/`, and the
 [SDK notes for the device](../../freeink-sdk/docs/xteink-x4pro-support.md) for
-details. Code for other boards comes from upstream. Do not design, measure, or
+details.
+
+The X4 Classic simple build (`pio run -e x4c-simple`,
+`-DFREEINK_DEVICE_X4CLASSIC=1 -DCROSSPOINT_SIMPLE_UI=1`) runs on the same
+ESP32-S3 module, flash, and PSRAM, with eight buttons instead of touch and no
+frontlight; see the [SDK notes](../../freeink-sdk/docs/xteink-x4c-support.md).
+X4 Pro-only features stay behind `FREEINK_DEVICE_X4PRO`, as flashcards do.
+
+Code for other boards comes from upstream. Do not design, measure, or
 test for those boards; keep their code as it is so upstream merges stay simple.
 
 Budget internal RAM and PSRAM separately with `HalMemory::getInternalHeap()`

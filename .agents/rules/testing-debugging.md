@@ -3,7 +3,7 @@
 ### Build Commands
 
 Use the [existing environment](environment.md#build-in-an-existing-environment).
-Build the device target with `pio run -e x4pro`; plain `pio run` builds `default`, a board this fork does not support.
+Build the device target with `pio run -e x4pro`; plain `pio run` builds `default`, a board this fork does not support. Build `pio run -e x4c-simple` too when shared code that build compiles changed.
 Host suites use `pio run -t unit-tests` or their existing CMake/CTest commands.
 
 ### Compact build output
@@ -65,7 +65,9 @@ Use serial traces to establish the failure path before changing resources.
 firmware build. It runs when a push to `develop` carries a version without a
 release, and by hand with `gh workflow run ci.yml --ref <branch>`. No workflow
 runs on other pushes or on pull requests. No other
-board is built. Preserve pinned core/packages and patches. Releases follow
+board is built; the X4 Classic simple image is built only by the manual
+`release-x4c-simple.yml` ([release.md](release.md#x4-classic-simple-build)).
+Preserve pinned core/packages and patches. Releases follow
 [release.md](release.md).
 
 ### Serial Monitor Options

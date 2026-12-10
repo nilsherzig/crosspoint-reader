@@ -1,8 +1,9 @@
 # CrossPoint Reader
 
 > [!WARNING]
-> This is a private fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) for one device, the **Xteink X4 Pro**.
-> It is built, tested, and released only for that device. Other boards are not supported here, and the rest of this README describes the upstream project.
+> This is a private fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) for the **Xteink X4 Pro**,
+> plus a simple build for one **Xteink X4 Classic** (`x4c-simple`: library, book downloads over OPDS, settings; German UI).
+> Other boards are not supported here, and the rest of this README describes the upstream project.
 > For any other device, use the [upstream releases](https://github.com/crosspoint-reader/crosspoint-reader/releases).
 
 [![Fund contributors](https://img.shields.io/badge/%F0%9F%91%91_Fund_contributors-royalty.dev-BB953A?style=for-the-badge&labelColor=1a1a1a)](https://app.royalty.dev/crosspoint-reader/crosspoint-reader)

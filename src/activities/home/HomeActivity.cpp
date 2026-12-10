@@ -40,7 +40,11 @@ const char* menuLabel(const HomeMenuItem item) {
     case HomeMenuItem::PLUGINS:
       return tr(STR_PLUGINS);
     case HomeMenuItem::OPDS_BROWSER:
+#if defined(CROSSPOINT_SIMPLE_UI) && CROSSPOINT_SIMPLE_UI
+      return tr(STR_DOWNLOAD_BOOKS);
+#else
       return tr(STR_OPDS_BROWSER);
+#endif
     case HomeMenuItem::FLASHCARDS:
       return tr(STR_FLASHCARDS);
     case HomeMenuItem::READING_STATS:
@@ -81,6 +85,12 @@ UIIcon menuIcon(const HomeMenuItem item) {
 void HomeActivity::buildMenu() {
   menuSize = 0;
   const auto add = [this](const HomeMenuItem item) { menu[menuSize++] = item; };
+#if defined(CROSSPOINT_SIMPLE_UI) && CROSSPOINT_SIMPLE_UI
+  // Simple build: books, downloads from the configured OPDS servers, settings.
+  add(HomeMenuItem::LIBRARY);
+  add(HomeMenuItem::OPDS_BROWSER);
+  add(HomeMenuItem::SETTINGS_MENU);
+#else
   add(HomeMenuItem::FILE_BROWSER);
   add(HomeMenuItem::LIBRARY);
   if (slotItem() != HomeMenuItem::NONE) add(slotItem());
@@ -90,6 +100,7 @@ void HomeActivity::buildMenu() {
   add(HomeMenuItem::READING_STATS);
   add(HomeMenuItem::FILE_TRANSFER);
   add(HomeMenuItem::SETTINGS_MENU);
+#endif
 }
 
 int HomeActivity::menuIndexOf(HomeMenuItem item) const {

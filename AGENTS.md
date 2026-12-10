@@ -1,6 +1,11 @@
 # CrossPoint Reader agent guide
 
-This repository is a private fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), open-source e-reader firmware. The fork supports one device: the Xteink X4 Pro (ESP32-S3, 16 MB flash, 8 MB PSRAM, touch, PlatformIO environment `x4pro`). Other board profiles come from upstream and only need to keep compiling as far as an upstream merge requires; do not spend design effort, flash budget arguments, or testing on them.
+This repository is a private fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), open-source e-reader firmware. The fork supports two builds:
+
+- **X4 Pro, full build** (PlatformIO environment `x4pro`): the owner's own device (ESP32-S3, 16 MB flash, 8 MB PSRAM, touch). It is the main target. Flashcards, reading statistics, and every other fork feature are developed, built, and released for it.
+- **X4 Classic, simple build** (`x4c-simple`, flag `CROSSPOINT_SIMPLE_UI`): a device for an older reader with little computer experience. Same ESP32-S3 board as the X4 Pro, but buttons only: no touch and no frontlight. Home shows the recent books, Library, "Download Books" (the configured OPDS servers) and Settings; UI languages are English and German. The owner sets the device up. Keep this build simple: a new fork feature stays out of its Home menu unless the human asks for it there. CI and `release.yml` do not build it; its OTA image is built by hand (see [release.md](.agents/rules/release.md)).
+
+Other board profiles come from upstream and only need to keep compiling as far as an upstream merge requires; do not spend design effort, flash budget arguments, or testing on them.
 
 Upstream `develop` is merged into this fork regularly. Keep changes to upstream files small and local so those merges stay cheap; put fork features in their own files where that is practical.
 
@@ -60,4 +65,4 @@ Repository-facing prose: use plain English and standard technical terms. Code co
 
 ## Before calling firmware work done
 
-For a change that can affect the firmware or its build: review your own diff, run `./bin/clang-format-fix -g`, run the host tests that cover the changed code, and build the `x4pro` environment. CI runs only when a push to `develop` carries a new version, so these local checks are the ones that count before a push. Report each check that ran and each that did not, with the reason. The [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md) review with independent reviewers is for changes the human asks to have reviewed that way. Testing on the device is the human's part.
+For a change that can affect the firmware or its build: review your own diff, run `./bin/clang-format-fix -g`, run the host tests that cover the changed code, and build the `x4pro` environment. Also build `x4c-simple` when the change touches shared code it compiles (Home, library, OPDS, reader, settings, board or build configuration); nothing else builds it until an OTA image is needed. CI runs only when a push to `develop` carries a new version, so these local checks are the ones that count before a push. Report each check that ran and each that did not, with the reason. The [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md) review with independent reviewers is for changes the human asks to have reviewed that way. Testing on the device is the human's part.

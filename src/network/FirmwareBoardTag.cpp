@@ -9,6 +9,9 @@
 // X3/X4 ESP32-C3 binary is one compatibility class, tagged "x4".
 #if FREEINK_DEVICE_X4PRO
 #define CROSSPOINT_BOARD_NAME "x4pro"
+#elif FREEINK_DEVICE_X4CLASSIC && defined(CROSSPOINT_SIMPLE_UI) && CROSSPOINT_SIMPLE_UI
+// Own tag so OTA fetches the simple image and update paths reject the full one.
+#define CROSSPOINT_BOARD_NAME "x4c-simple"
 #elif FREEINK_DEVICE_X4CLASSIC
 #define CROSSPOINT_BOARD_NAME "x4c"
 #elif FREEINK_DEVICE_METALIO_EINK4

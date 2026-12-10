@@ -1,0 +1,116 @@
+name: Release X4 Classic simple image
+
+# Started by hand only. Builds the X4 Classic simple image from the tag of the
+# release that matches the version in platformio.ini on the chosen ref, and
+# attaches it to that release as crosspoint-<version>-x4c-simple.bin. The
+# device's OTA check finds the asset only while that release is the latest one.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-x4c-simple
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Read version and require its release
+        id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(sed -n 's/^version = //p' platformio.ini | head -n1)"
+          test -n "$version"
+          if ! gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $version does not exist. Push the version bump to develop first."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.version.outputs.version }}
+          submodules: recursive
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          enable-cache: false
+
+      - name: Install PlatformIO Core
+        run: |
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
+          # Same pins as release.yml; see the note there.
+          uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
+            "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
+            "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
+            "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0"
+
+      - name: Pin pioarduino core inside the platform penv
+        env:
+          PIO_ENV: x4c-simple-gh_release
+        run: |
+          set -euo pipefail
+          pio pkg install -e "$PIO_ENV"
+          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.1.19"
+
+      - name: Build
+        env:
+          PIO_ENV: x4c-simple-gh_release
+        run: pio run -e "$PIO_ENV" -j1
+
+      - name: Stage firmware asset
+        id: asset
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          asset="crosspoint-${VERSION}-x4c-simple.bin"
+          cp .pio/build/x4c-simple-gh_release/firmware.bin "$asset"
+          echo "name=$asset" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.asset.outputs.name }}
+          path: ${{ steps.asset.outputs.name }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  attach:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: crosspoint-*-x4c-simple.bin
+          merge-multiple: true
+
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          asset="dist/crosspoint-${VERSION}-x4c-simple.bin"
+          test -s "$asset"
+          gh release upload "$VERSION" "$asset" --repo "$GITHUB_REPOSITORY" --clobber

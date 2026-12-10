@@ -36,3 +36,23 @@ When a check or the build fails, no release is created: fix the cause and push
 again; the version does not need another bump. To run the checks without a
 release, start them by hand: `gh workflow run ci.yml --ref <branch>`. The human
 installs the update on the device from Settings → System and checks the result.
+
+### X4 Classic simple build
+
+The X4 Classic runs the simple build (`x4c-simple`). Its board tag is
+`x4c-simple`, so its OTA check looks for `crosspoint-<tag>-x4c-simple.bin` in
+the latest release, and the update paths reject a full `x4c` image. A normal
+release does not contain that asset, so the device sees no update and keeps its
+firmware.
+
+Build the image only when the X4 Classic needs a remote update:
+
+1. Make sure the release for the current `version` exists (release steps above).
+2. `gh workflow run release-x4c-simple.yml --ref develop`. The workflow checks
+   out the release tag, builds `x4c-simple-gh_release`, and attaches
+   `crosspoint-<version>-x4c-simple.bin` to that release.
+3. On the X4 Classic, Settings → System → update. The offer appears only while
+   that release is the latest and its version is higher than the installed one.
+
+For the first install, or when OTA is not possible, flash over USB:
+`pio run -e x4c-simple-gh_release -t upload`.
