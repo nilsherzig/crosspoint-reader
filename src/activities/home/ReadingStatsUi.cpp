@@ -1,7 +1,6 @@
 #include "ReadingStatsUi.h"
 
 #include <I18n.h>
-#include <TrustedTime.h>
 
 #include <cstdio>
 #include <ctime>
@@ -60,7 +59,8 @@ void formatDate(char* out, const size_t size, const int32_t day) {
 }
 
 int32_t today() {
-  const int64_t now = trustedtime::trustedNow();
+  // The clock sessions are stamped from, so today matches their days.
+  const int64_t now = readingSessionLog::clockNow();
   if (now <= 0) return readingcalendar::Month::NO_DAY;
   const time_t current = static_cast<time_t>(now);
   struct tm local;
