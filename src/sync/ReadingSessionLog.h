@@ -14,15 +14,22 @@ class SyncRequest;
 //   pages  counted page turns               pos    progress of the page shown last
 // read, pages and pos are absent from lines written before they were recorded.
 //   path   SD path of the book when read   title  book title, at most 80 bytes
+//   clk    1 when stamped from the clock chip, absent when from the trusted clock
 // path and title make the file readable on its own; they are never uploaded.
 // The file is never trimmed, so the full history can be uploaded to a new account.
 namespace readingSessionLog {
 
 inline constexpr char PATH[] = "/.crosspoint/reading_sessions.jsonl";
 
+// The clock session starts are stamped from: the clock chip, which the status bar also shows, on
+// readers that have one and while it holds a plausible date, else the trusted clock. 0 while
+// neither is set. fromChip, when given, says whether the chip supplied the time.
+int64_t clockNow(bool* fromChip = nullptr);
+
+// startFromChip: startTime came from the clock chip (clockNow() set fromChip), so the line is marked clk.
 bool append(const std::string& document, const std::string& bookPath, const std::string& title, int64_t startTime,
-            uint32_t seconds, uint16_t startProgressBp, uint16_t endProgressBp, uint32_t readProgressBp, uint16_t pages,
-            uint16_t positionBp);
+            bool startFromChip, uint32_t seconds, uint16_t startProgressBp, uint16_t endProgressBp,
+            uint32_t readProgressBp, uint16_t pages, uint16_t positionBp);
 
 struct Entry {
   const char* document;

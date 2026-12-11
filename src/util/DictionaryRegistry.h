@@ -13,6 +13,11 @@ struct DictionaryEntry {
 
 namespace DictionaryRegistry {
 
+// Buffer size, in bytes with the terminator, for a dictionary folder name or
+// index stem read from the SD card. DictionaryWordSelectActivity::dictName is the
+// same size, so every folder the registry lists can be stored as a book's dictionary.
+inline constexpr size_t MAX_NAME_BYTES = 128;
+
 // Scan /dictionaries/*/ and /.dictionaries/*/ for dictionaries. Folders with
 // multiple index stems are ambiguous and skipped; a folder name found in both
 // roots is listed once. Result is sorted

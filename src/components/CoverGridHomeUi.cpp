@@ -50,6 +50,10 @@ const uint8_t* tabIconBitmap(const UIIcon icon) {
       return nullptr;
   }
 }
+
+// The slot height from the last Home visit, so the first draw of the next one
+// already has the cover paths instead of drawing twice.
+int rememberedThumbHeight = 0;
 }  // namespace
 
 CoverGridHomeUi::CoverGridHomeUi(GfxRenderer& renderer)
@@ -65,6 +69,7 @@ void CoverGridHomeUi::begin(const std::vector<RecentBook>& recent, const UIIcon*
   resetUi();
   app.on(SELECT, &CoverGridHomeUi::onAction, this);
   app.setScreen(&CoverGridHomeUi::screenFn, this);
+  thumbHeight = rememberedThumbHeight;
   refreshCoverPaths();
   progress = hasContinueReading && !books->empty() ? loadBookProgress(books->front().path) : -1;
   if (progress >= 0) snprintf(progressText, sizeof(progressText), "%d%%", progress);
@@ -94,6 +99,7 @@ void CoverGridHomeUi::noteThumbHeight(int slotHeight) {
   const int height = std::max(1, slotHeight + 8);
   if (thumbHeight != height) {
     thumbHeight = height;
+    rememberedThumbHeight = height;
     thumbHeightChanged = true;
     refreshCoverPaths();
   }

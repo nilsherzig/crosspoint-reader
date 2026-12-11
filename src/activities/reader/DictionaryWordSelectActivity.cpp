@@ -57,11 +57,6 @@ bool DictionaryWordSelectActivity::chooseDictionary() {
     return true;
   }
 
-  if (found.size() > static_cast<size_t>(OptionPopup::MAX_OPTIONS)) {
-    LOG_INF("DICT", "Offering the first %d of %u dictionaries", OptionPopup::MAX_OPTIONS,
-            static_cast<unsigned>(found.size()));
-    found.resize(OptionPopup::MAX_OPTIONS);
-  }
   int currentIndex = 0;
   dictChoices.clear();
   dictChoices.reserve(found.size());
