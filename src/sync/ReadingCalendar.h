@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Reading time by local day and by hour, summed from the session log. No I/O and no allocation.
+// Reading time by local day and by minute, summed from the session log. No I/O and no allocation.
 // A local day is counted from 1970-01-01 in the UTC offset recorded with each session, so a
 // session keeps its day when the time zone or daylight saving changes later.
 namespace readingcalendar {
@@ -79,17 +79,16 @@ class Month {
   uint8_t days = 31;
 };
 
-// Reading time per hour of one local day.
+// Reading time of one local day, with the minutes it was read in.
 class Day {
  public:
   void begin(int32_t day);
   void add(int64_t startTime, uint32_t seconds, int tzMinutes);
 
   int32_t day() const { return shownDay; }
-  // hour is 0..23; at most 3600.
-  uint32_t hourSeconds(const int hour) const { return perHour[hour]; }
   uint32_t daySeconds() const { return dayTotal; }
-  uint32_t maxHourSeconds() const;
+  // Whether any minute that overlaps [fromSecond, toSecond) of the day was read in.
+  bool readBetween(uint32_t fromSecond, uint32_t toSecond) const;
   // Seconds of this session that fall on the day shown, and the second of the day they start at.
   // Returns 0 seconds when the session does not touch the day.
   struct Part {
@@ -99,7 +98,8 @@ class Day {
   Part partOf(int64_t startTime, uint32_t seconds, int tzMinutes) const;
 
  private:
-  uint32_t perHour[24] = {};
+  static constexpr int MINUTES = 1440;
+  uint8_t readMinutes[MINUTES / 8] = {};
   uint32_t dayTotal = 0;
   int32_t shownDay = 0;
 };

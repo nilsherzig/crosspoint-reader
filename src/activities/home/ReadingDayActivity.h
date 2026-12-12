@@ -7,7 +7,7 @@
 #include "sync/ReadingSessionLog.h"
 #include "sync/ReadingStats.h"
 
-// Reading time of one day: a bar per hour, then the books read that day. A book opens its statistics.
+// Reading time of one day: a timeline of when it was read, then the books read that day. A book opens its statistics.
 class ReadingDayActivity final : public UiListActivity {
  public:
   ReadingDayActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, int32_t day);
@@ -41,11 +41,9 @@ class ReadingDayActivity final : public UiListActivity {
   // Nearest days with reading time around the one shown; shownDay when there is none.
   int32_t earlierDay = 0;
   int32_t laterDay = 0;
-  uint32_t hourValues[24] = {};
   std::unique_ptr<Row[]> rowData;
   freeink::ui::ListItem rows[MAX_ROWS]{};
   int rowCount = 0;
   char title[48] = "";
   char total[20] = "";
-  char scaleLabel[20] = "";
 };

@@ -128,11 +128,68 @@ void drawBarChart(fui::DrawTarget& target, const fui::ThemeTokens& theme, const 
       char number[8];
       snprintf(number, sizeof(number), "%d", chart.firstLabel + i);
       const int16_t width = target.measureText(labelStyle.font, number, labelStyle).width;
-      int16_t x = chart.labelAtSlotStart ? slotX : static_cast<int16_t>(slotX + (bars.slot - width) / 2);
+      int16_t x = static_cast<int16_t>(slotX + (bars.slot - width) / 2);
       if (x + width > area.right()) x = static_cast<int16_t>(area.right() - width);
       if (x < area.x) x = area.x;
       target.text(fui::Rect{x, static_cast<int16_t>(baseline + MARKER_BAND), width, labelHeight}, number, labelStyle);
     }
+  }
+}
+
+void dayTimeline(UiAppHost::UiScreen& screen, const readingcalendar::Day& day) {
+  const fui::ThemeTokens& theme = screen.theme();
+  fui::DrawTarget& target = screen.target();
+  const fui::TextStyle labelStyle = theme.smallText;
+  const int16_t labelHeight = target.lineHeight(labelStyle.font);
+  constexpr int16_t TRACK_HEIGHT = 40;
+  const int16_t side = static_cast<int16_t>(UITheme::getInstance().getMetrics().contentSidePadding);
+  const fui::Rect area = screen.takeTop(static_cast<int16_t>(TRACK_HEIGHT + theme.spaceXs + labelHeight), theme.spaceMd)
+                             .inset(fui::Insets{0, side, 0, side});
+  if (area.width < 8) return;
+
+  const fui::Paint ink = fui::Paint::solid(theme.bodyText.color);
+  const fui::Rect track{area.x, area.y, area.width, TRACK_HEIGHT};
+  // Inside the 1 px border.
+  const int16_t innerX = static_cast<int16_t>(track.x + 1);
+  const int16_t innerTop = static_cast<int16_t>(track.y + 1);
+  const int16_t innerWidth = static_cast<int16_t>(track.width - 2);
+  const int16_t innerHeight = static_cast<int16_t>(track.height - 2);
+
+  // A hairline every six hours.
+  for (int quarter = 1; quarter < 4; ++quarter) {
+    const int16_t x = static_cast<int16_t>(innerX + innerWidth * quarter / 4);
+    target.line(fui::Point{x, innerTop}, fui::Point{x, static_cast<int16_t>(innerTop + innerHeight - 1)}, 1,
+                fui::Paint::solid(fui::Color::LightGray));
+  }
+
+  // One rectangle per run of columns read in; a run is at least 2 px wide so a short session shows.
+  int runStart = -1;
+  for (int column = 0; column <= innerWidth; ++column) {
+    const bool read = column < innerWidth && day.readBetween(readingchart::timelineSecond(column, innerWidth),
+                                                             readingchart::timelineSecond(column + 1, innerWidth));
+    if (read && runStart < 0) runStart = column;
+    if (!read && runStart >= 0) {
+      int width = column - runStart;
+      if (width < 2) {
+        width = 2;
+        if (runStart + width > innerWidth) runStart = innerWidth - width;
+      }
+      target.fill(
+          fui::Rect{static_cast<int16_t>(innerX + runStart), innerTop, static_cast<int16_t>(width), innerHeight}, ink);
+      runStart = -1;
+    }
+  }
+  target.stroke(track, ink, 1);
+
+  const int16_t labelY = static_cast<int16_t>(track.bottom() + theme.spaceXs);
+  for (int quarter = 0; quarter <= 4; ++quarter) {
+    char number[4];
+    snprintf(number, sizeof(number), "%d", quarter * 6);
+    const int16_t width = target.measureText(labelStyle.font, number, labelStyle).width;
+    int16_t x = static_cast<int16_t>(innerX + innerWidth * quarter / 4 - width / 2);
+    if (x < area.x) x = area.x;
+    if (x + width > area.right()) x = static_cast<int16_t>(area.right() - width);
+    target.text(fui::Rect{x, labelY, width, labelHeight}, number, labelStyle);
   }
 }
 

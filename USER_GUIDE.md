@@ -117,7 +117,7 @@ When the menu has more entries than fit on the screen, a bar on the right shows 
 
 **Reading Stats** opens on the current month: the reading time of the month, the number of days with reading, and one bar per day. The arrows beside the month name step to other months. Below the chart, **Books** opens the list of all books, and each day with reading opens that day.
 
-The day view shows the reading time of the day, one bar per hour, and the books read that day with their time span. The arrows step to the previous and next day with reading.
+The day view shows the reading time of the day on a timeline from 0 to 24 h, filled where you read, and the books read that day with their time span. The arrows step to the previous and next day with reading.
 
 A book opens its details: progress, time read, time left and days left at the average reading time per reading day; the pace per page and per percent with the pages left; and the number of sessions, days read, the averages per session and per reading day, and the first and last day. The same view is in the reader menu as **Reading Stats**.
 

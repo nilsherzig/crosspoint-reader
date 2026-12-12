@@ -38,4 +38,9 @@ constexpr uint32_t scaleFor(const uint32_t seconds) {
   return index < STEP_COUNT ? STEPS[index] : seconds;
 }
 
+// Second of the day at the left edge of a column of a day timeline width pixels wide; width gives 86400.
+constexpr uint32_t timelineSecond(const int column, const int width) {
+  return width <= 0 ? 0 : static_cast<uint32_t>(static_cast<uint64_t>(column) * 86400 / width);
+}
+
 }  // namespace readingchart

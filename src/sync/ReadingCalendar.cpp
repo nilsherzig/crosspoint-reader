@@ -84,19 +84,22 @@ Day::Part Day::partOf(const int64_t startTime, const uint32_t seconds, const int
 }
 
 void Day::add(const int64_t startTime, const uint32_t seconds, const int tzMinutes) {
-  Part part = partOf(startTime, seconds, tzMinutes);
+  const Part part = partOf(startTime, seconds, tzMinutes);
+  if (part.seconds == 0) return;
   dayTotal += part.seconds;
-  while (part.seconds > 0) {
-    const uint32_t hour = part.secondOfDay / 3600;
-    const uint32_t room = 3600 - part.secondOfDay % 3600;
-    const uint32_t slice = std::min(part.seconds, room);
-    // Two sessions cannot overlap in time, but a wrong clock can make their log lines do so.
-    perHour[hour] = std::min<uint32_t>(3600, perHour[hour] + slice);
-    part.secondOfDay += slice;
-    part.seconds -= slice;
+  const uint32_t last = (part.secondOfDay + part.seconds - 1) / 60;
+  for (uint32_t minute = part.secondOfDay / 60; minute <= last; ++minute) {
+    readMinutes[minute / 8] |= static_cast<uint8_t>(1u << (minute % 8));
   }
 }
 
-uint32_t Day::maxHourSeconds() const { return *std::max_element(perHour, perHour + 24); }
+bool Day::readBetween(const uint32_t fromSecond, const uint32_t toSecond) const {
+  if (toSecond <= fromSecond) return false;
+  const uint32_t last = std::min<uint32_t>((toSecond - 1) / 60, MINUTES - 1);
+  for (uint32_t minute = fromSecond / 60; minute <= last; ++minute) {
+    if (readMinutes[minute / 8] & (1u << (minute % 8))) return true;
+  }
+  return false;
+}
 
 }  // namespace readingcalendar

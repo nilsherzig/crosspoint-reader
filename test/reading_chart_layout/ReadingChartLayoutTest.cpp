@@ -54,3 +54,15 @@ TEST(ReadingChartLayout, ScaleIsTheNextRoundDuration) {
   EXPECT_EQ(rc::scaleFor(86400), 86400u);
   EXPECT_EQ(rc::scaleFor(100000), 100000u);
 }
+
+TEST(ReadingChartLayout, TimelineColumnsCoverTheDayWithoutGaps) {
+  for (const int width : {1, 446, 448, 766}) {
+    EXPECT_EQ(rc::timelineSecond(0, width), 0u);
+    EXPECT_EQ(rc::timelineSecond(width, width), 86400u);
+    for (int column = 0; column < width; ++column) {
+      ASSERT_LT(rc::timelineSecond(column, width), rc::timelineSecond(column + 1, width));
+    }
+  }
+  EXPECT_EQ(rc::timelineSecond(224, 448), 43200u);  // noon in the middle
+  EXPECT_EQ(rc::timelineSecond(3, 0), 0u);
+}

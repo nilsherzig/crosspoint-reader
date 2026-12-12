@@ -75,8 +75,6 @@ void ReadingDayActivity::load() {
   snprintf(title, sizeof(title), tr(STR_STATS_DATE_WEEKDAY), readingstatsui::weekdayName(rc::weekday(shownDay)),
            static_cast<unsigned>(date.day), readingstatsui::monthName(date.month));
   readingstatsui::formatDuration(total, sizeof(total), day.daySeconds());
-  readingstatsui::formatDuration(scaleLabel, sizeof(scaleLabel), 3600);
-  for (int hour = 0; hour < 24; ++hour) hourValues[hour] = day.hourSeconds(hour);
 
   for (int i = 0; i < rowCount; ++i) {
     Row& row = rowData[i];
@@ -99,7 +97,7 @@ void ReadingDayActivity::stepDay(const int delta) {
   if (target == shownDay) return;
   app.clearTapFlash();
   {
-    // The render task reads the rows and the hours.
+    // The render task reads the rows and the day.
     RenderLock lock(*this);
     shownDay = target;
     load();
@@ -125,16 +123,7 @@ void ReadingDayActivity::buildScreen(UiScreen& screen) {
   // The day's total between the steps to the neighboring days with reading time.
   readingstatsui::stepBand(screen, total, ACTION_DAY_STEP, earlierDay != shownDay, laterDay != shownDay);
 
-  readingstatsui::BarChart chart;
-  chart.values = hourValues;
-  chart.count = 24;
-  // A full bar is a full hour, so days compare by eye.
-  chart.scaleMax = 3600;
-  chart.scaleLabel = scaleLabel;
-  chart.firstLabel = 0;
-  chart.labelStep = 6;
-  chart.labelAtSlotStart = true;
-  readingstatsui::drawBarChart(screen.target(), theme, readingstatsui::takeChartArea(screen), chart);
+  readingstatsui::dayTimeline(screen, day);
 
   fui::ListProps props;
   props.items = rows;

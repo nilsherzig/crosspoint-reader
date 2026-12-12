@@ -157,16 +157,28 @@ TEST(ReadingCalendarMonth, LeapDayBelongsToFebruary) {
   EXPECT_EQ(month.daySeconds(29), 500u);
 }
 
-TEST(ReadingCalendarDay, SpreadsASessionOverTheHoursItCovers) {
+TEST(ReadingCalendarDay, MarksTheMinutesASessionCovers) {
   rc::Day day;
   day.begin(rc::dayFromDate(2026, 12, 7));
-  day.add(utc(2026, 12, 7, 18, 50), 2400, 60);  // 19:50 local, 40 minutes
+  day.add(utc(2026, 12, 7, 18, 50), 2400, 60);  // 19:50 to 20:30 local
 
-  EXPECT_EQ(day.hourSeconds(19), 600u);
-  EXPECT_EQ(day.hourSeconds(20), 1800u);
-  EXPECT_EQ(day.hourSeconds(18), 0u);
   EXPECT_EQ(day.daySeconds(), 2400u);
-  EXPECT_EQ(day.maxHourSeconds(), 1800u);
+  EXPECT_FALSE(day.readBetween(0, (19 * 60 + 50) * 60));
+  EXPECT_TRUE(day.readBetween((19 * 60 + 50) * 60, (19 * 60 + 51) * 60));
+  EXPECT_TRUE(day.readBetween((20 * 60 + 29) * 60, (20 * 60 + 30) * 60));
+  EXPECT_FALSE(day.readBetween((20 * 60 + 30) * 60, 86400));
+  EXPECT_TRUE(day.readBetween(0, 86400));
+}
+
+TEST(ReadingCalendarDay, ASessionShorterThanAMinuteStillMarksItsMinute) {
+  rc::Day day;
+  day.begin(rc::dayFromDate(2026, 12, 7));
+  day.add(utc(2026, 12, 7, 12, 0) + 55, 10, 0);  // 12:00:55 to 12:01:05
+
+  EXPECT_TRUE(day.readBetween(12 * 3600, 12 * 3600 + 60));
+  EXPECT_TRUE(day.readBetween(12 * 3600 + 60, 12 * 3600 + 120));
+  EXPECT_FALSE(day.readBetween(12 * 3600 + 120, 86400));
+  EXPECT_FALSE(day.readBetween(12 * 3600 + 30, 12 * 3600 + 30));  // empty range
 }
 
 TEST(ReadingCalendarDay, IgnoresOtherDaysAndTakesOnlyItsPartOfASessionAcrossMidnight) {
@@ -177,8 +189,9 @@ TEST(ReadingCalendarDay, IgnoresOtherDaysAndTakesOnlyItsPartOfASessionAcrossMidn
   day.add(utc(2026, 12, 6, 23, 45), 1800, 0);  // 15 minutes before midnight, 15 after
   day.add(utc(2026, 12, 7, 23, 45), 1800, 0);
 
-  EXPECT_EQ(day.hourSeconds(0), 900u);
-  EXPECT_EQ(day.hourSeconds(23), 900u);
+  EXPECT_TRUE(day.readBetween(0, 900));
+  EXPECT_FALSE(day.readBetween(900, 23 * 3600 + 45 * 60));
+  EXPECT_TRUE(day.readBetween(86400 - 60, 86400));
   EXPECT_EQ(day.daySeconds(), 1800u);
 }
 
@@ -197,22 +210,11 @@ TEST(ReadingCalendarDay, PartOfGivesTheStartWithinTheDay) {
   EXPECT_EQ(day.partOf(utc(2026, 12, 9, 10), 600, 0).seconds, 0u);
 }
 
-TEST(ReadingCalendarDay, AnHourNeverHoldsMoreThanAnHour) {
-  rc::Day day;
-  day.begin(rc::dayFromDate(2026, 12, 7));
-  // Overlapping log lines, as a clock set back between sessions produces.
-  day.add(utc(2026, 12, 7, 10), 3000, 0);
-  day.add(utc(2026, 12, 7, 10, 20), 3000, 0);
-
-  EXPECT_EQ(day.hourSeconds(10), 3600u);
-  EXPECT_EQ(day.hourSeconds(11), 600u);
-}
-
 TEST(ReadingCalendarDay, SessionLongerThanADayFillsTheWholeDay) {
   rc::Day day;
   day.begin(rc::dayFromDate(2026, 12, 7));
   day.add(utc(2026, 12, 6, 12), 3 * 86400, 0);
 
-  for (int hour = 0; hour < 24; ++hour) EXPECT_EQ(day.hourSeconds(hour), 3600u);
+  for (uint32_t minute = 0; minute < 1440; ++minute) EXPECT_TRUE(day.readBetween(minute * 60, minute * 60 + 60));
   EXPECT_EQ(day.daySeconds(), 86400u);
 }

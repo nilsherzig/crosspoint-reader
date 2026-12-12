@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "components/UiAppHost.h"
+#include "sync/ReadingCalendar.h"
 #include "sync/ReadingSessionLog.h"
 #include "sync/ReadingStats.h"
 
@@ -34,15 +35,17 @@ struct BarChart {
   const char* scaleLabel = nullptr;
   // Bar that gets a marker below the baseline; -1 for none.
   int marked = -1;
-  // Every labelStep-th bar is numbered, the first one with firstLabel.
+  // Every labelStep-th bar is numbered under its center, the first one with firstLabel.
   int firstLabel = 0;
   int labelStep = 1;
-  // Hours label the left edge of their bar; days are centered under it.
-  bool labelAtSlotStart = false;
 };
 
 void drawBarChart(freeink::ui::DrawTarget& target, const freeink::ui::ThemeTokens& theme, freeink::ui::Rect area,
                   const BarChart& chart);
+
+// The day as one bar from 0 to 24 h, filled where it was read, with the hours below it.
+// Takes its band from the top of the screen body, inset to the content sides.
+void dayTimeline(UiAppHost::UiScreen& screen, const readingcalendar::Day& day);
 
 // A row with a centered bold title between two touch targets that step back and forward.
 // The action receives -1 or 1; a direction that cannot be stepped draws no arrow.
