@@ -10,7 +10,7 @@
 #include <cstdio>
 
 #include "FlashcardBackupActivity.h"
-#include "activities/util/IntervalSelectionActivity.h"
+#include "FlashcardNumberEntry.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 
@@ -90,17 +90,17 @@ void FlashcardBackupSettingsActivity::activateIndex(const int index) {
       }
     }
   } else if (index == 1) {
-    auto picker = makeUniqueNoThrow<IntervalSelectionActivity>(
-        renderer, mappedInput, "BackupReviewInterval", StrId::STR_FLASHCARD_BACKUP_INTERVAL,
-        static_cast<int>(config.backupReviewInterval), 1, 1000000, 1, 100, StrId::STR_FLASHCARD_CARD_COUNT);
-    if (!picker) {
-      LOG_ERR("FLASHBK", "OOM: backup interval picker");
+    auto entry = makeFlashcardNumberEntry(renderer, mappedInput, StrId::STR_FLASHCARD_BACKUP_INTERVAL,
+                                          config.backupReviewInterval, 1, 1000000);
+    if (!entry) {
+      LOG_ERR("FLASHBK", "OOM: backup interval entry");
       return;
     }
-    startActivityForResult(std::move(picker), [this](const ActivityResult& result) {
-      if (!result.isCancelled) {
+    startActivityForResult(std::move(entry), [this](const ActivityResult& result) {
+      uint32_t value = 0;
+      if (flashcardNumberEntryValue(result, 1, 1000000, value)) {
         flashcards::Config updated = config;
-        updated.backupReviewInterval = std::get<IntervalResult>(result.data).value;
+        updated.backupReviewInterval = value;
         save(updated);
       }
     });

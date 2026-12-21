@@ -12,8 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "FlashcardNumberEntry.h"
 #include "MappedInputManager.h"
-#include "activities/util/IntervalSelectionActivity.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -109,24 +109,26 @@ void FlashcardStepsActivity::activateIndex(const int index) {
 }
 
 void FlashcardStepsActivity::editStep(const int index) {
-  const int minValue = index == 0 ? 1 : static_cast<int>(steps.minutes[index - 1]) + 1;
-  const int maxValue = index + 1 < steps.count ? static_cast<int>(steps.minutes[index + 1]) - 1 : 10080;
-  if (minValue > maxValue) {
+  const int lower = index == 0 ? 1 : static_cast<int>(steps.minutes[index - 1]) + 1;
+  const int upper = index + 1 < steps.count ? static_cast<int>(steps.minutes[index + 1]) - 1 : 10080;
+  if (lower > upper) {
     LOG_ERR("FLASH", "No valid range for flashcard step %d", index + 1);
     return;
   }
+  const auto minValue = static_cast<uint32_t>(lower);
+  const auto maxValue = static_cast<uint32_t>(upper);
 
-  auto picker = makeUniqueNoThrow<IntervalSelectionActivity>(
-      renderer, mappedInput, "FlashcardStep", StrId::STR_FLASHCARD_STEP_VALUE, steps.minutes[index], minValue, maxValue,
-      1, 10, StrId::STR_FLASHCARD_MINUTES_FORMAT);
-  if (!picker) {
-    LOG_ERR("FLASH", "OOM: flashcard step picker");
+  auto entry = makeFlashcardNumberEntry(renderer, mappedInput, StrId::STR_FLASHCARD_STEP_VALUE, steps.minutes[index],
+                                        minValue, maxValue);
+  if (!entry) {
+    LOG_ERR("FLASH", "OOM: flashcard step entry");
     return;
   }
-  startActivityForResult(std::move(picker), [this, index](const ActivityResult& result) {
-    if (!result.isCancelled) {
+  startActivityForResult(std::move(entry), [this, index, minValue, maxValue](const ActivityResult& result) {
+    uint32_t value = 0;
+    if (flashcardNumberEntryValue(result, minValue, maxValue, value)) {
       const uint16_t oldValue = steps.minutes[index];
-      steps.minutes[index] = static_cast<uint16_t>(std::get<IntervalResult>(result.data).value);
+      steps.minutes[index] = static_cast<uint16_t>(value);
       if (!persistSteps()) steps.minutes[index] = oldValue;
     }
     rebuildRows();

@@ -4,16 +4,16 @@
 
 #include <Logging.h>
 #include <Memory.h>
+#include <NumberInput.h>
 
 #include <algorithm>
-#include <cctype>
 #include <cstdio>
 #include <limits>
 
 #include "FlashcardBackupSettingsActivity.h"
 #include "FlashcardDisplaySettingsActivity.h"
+#include "FlashcardNumberEntry.h"
 #include "FlashcardStepsActivity.h"
-#include "activities/util/IntervalSelectionActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 
@@ -23,19 +23,6 @@ namespace {
 static constexpr StrId UNDO_OPTIONS[] = {StrId::STR_FLASHCARD_UNDO_TOUCH_AND_SIDES, StrId::STR_FLASHCARD_UNDO_TOUCH,
                                          StrId::STR_FLASHCARD_UNDO_BOTH_SIDES,      StrId::STR_FLASHCARD_UNDO_SIDE_UP,
                                          StrId::STR_FLASHCARD_UNDO_SIDE_DOWN,       StrId::STR_FLASHCARD_UNDO_DISABLED};
-
-bool parseUint32Input(const std::string& text, uint32_t& value) {
-  if (text.empty()) return false;
-  uint64_t parsed = 0;
-  for (const char character : text) {
-    if (!std::isdigit(static_cast<unsigned char>(character))) return false;
-    const uint64_t digit = static_cast<unsigned>(character - '0');
-    if (parsed > (std::numeric_limits<uint32_t>::max() - digit) / 10) return false;
-    parsed = parsed * 10 + digit;
-  }
-  value = static_cast<uint32_t>(parsed);
-  return true;
-}
 
 void formatSteps(const flashcards::LearningSteps& steps, char* value, const size_t size) {
   size_t length = 0;
@@ -222,48 +209,40 @@ void FlashcardSettingsActivity::activateIndex(const int index) {
 }
 
 void FlashcardSettingsActivity::openNumericPicker(const Setting setting) {
-  int initialValue = 0;
-  int minValue = 0;
-  int maxValue = 0;
-  int largeStep = 10;
+  uint32_t initialValue = 0;
+  uint32_t minValue = 0;
+  uint32_t maxValue = 0;
   StrId titleId = StrId::STR_NONE_OPT;
-  StrId valueFormatId = StrId::STR_NONE_OPT;
   switch (setting) {
     case Setting::NewCardsPerDay:
       initialValue = config.newCardsPerDay;
       maxValue = 1000;
       titleId = StrId::STR_FLASHCARD_NEW_CARDS_PER_DAY;
-      valueFormatId = StrId::STR_FLASHCARD_CARD_COUNT;
       break;
     case Setting::DesiredRetention:
-      initialValue = std::clamp(static_cast<int>(config.desiredRetention * 100.0f + 0.5f), 70, 99);
+      initialValue =
+          static_cast<uint32_t>(std::clamp(static_cast<int>(config.desiredRetention * 100.0f + 0.5f), 70, 99));
       minValue = 70;
       maxValue = 99;
-      largeStep = 5;
       titleId = StrId::STR_FLASHCARD_DESIRED_RETENTION;
-      valueFormatId = StrId::STR_FLASHCARD_PERCENT_FORMAT;
       break;
     case Setting::MaximumInterval:
-      initialValue = static_cast<int>(config.maximumIntervalDays);
+      initialValue = config.maximumIntervalDays;
       minValue = 1;
       maxValue = 365000;
-      largeStep = 100;
       titleId = StrId::STR_FLASHCARD_MAXIMUM_INTERVAL;
-      valueFormatId = StrId::STR_FLASHCARD_DAYS_FORMAT;
       break;
     default:
       return;
   }
-  auto picker =
-      makeUniqueNoThrow<IntervalSelectionActivity>(renderer, mappedInput, "FlashcardNumericSetting", titleId,
-                                                   initialValue, minValue, maxValue, 1, largeStep, valueFormatId);
-  if (!picker) {
-    LOG_ERR("FLASH", "OOM: flashcard numeric picker");
+  auto entry = makeFlashcardNumberEntry(renderer, mappedInput, titleId, initialValue, minValue, maxValue);
+  if (!entry) {
+    LOG_ERR("FLASH", "OOM: flashcard number entry");
     return;
   }
-  startActivityForResult(std::move(picker), [this, setting](const ActivityResult& result) {
-    if (!result.isCancelled) {
-      const uint32_t value = std::get<IntervalResult>(result.data).value;
+  startActivityForResult(std::move(entry), [this, setting, minValue, maxValue](const ActivityResult& result) {
+    uint32_t value = 0;
+    if (flashcardNumberEntryValue(result, minValue, maxValue, value)) {
       flashcards::Config updated = config;
       switch (setting) {
         case Setting::NewCardsPerDay:
@@ -296,7 +275,7 @@ void FlashcardSettingsActivity::openLearnAheadEditor() {
     if (!result.isCancelled) {
       uint32_t value = 0;
       const auto& text = std::get<KeyboardResult>(result.data).text;
-      if (!parseUint32Input(text, value)) {
+      if (!flashcards::parseClampedNumber(text, 0, std::numeric_limits<uint32_t>::max(), value)) {
         LOG_ERR("FLASH", "Invalid learn-ahead limit entered");
       } else {
         flashcards::Config updated = config;

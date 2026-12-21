@@ -2,6 +2,7 @@
 #include <CsvReader.h>
 #include <FlashcardConfigParser.h>
 #include <FsrsScheduler.h>
+#include <NumberInput.h>
 #include <SchedulingFuzzer.h>
 #include <StudyQueueBuilder.h>
 #include <gtest/gtest.h>
@@ -21,6 +22,28 @@ int readByte(void* context) {
   auto& input = *static_cast<StringInput*>(context);
   if (input.offset >= input.value.size()) return -1;
   return static_cast<unsigned char>(input.value[input.offset++]);
+}
+
+TEST(NumberInput, ClampsTypedDigitsToRange) {
+  uint32_t value = 0;
+  ASSERT_TRUE(flashcards::parseClampedNumber("42", 1, 100, value));
+  EXPECT_EQ(value, 42u);
+  ASSERT_TRUE(flashcards::parseClampedNumber("007", 1, 100, value));
+  EXPECT_EQ(value, 7u);
+  ASSERT_TRUE(flashcards::parseClampedNumber("0", 70, 99, value));
+  EXPECT_EQ(value, 70u);
+  ASSERT_TRUE(flashcards::parseClampedNumber("150", 70, 99, value));
+  EXPECT_EQ(value, 99u);
+  ASSERT_TRUE(flashcards::parseClampedNumber("99999999999999999999", 0, 4294967295u, value));
+  EXPECT_EQ(value, 4294967295u);
+}
+
+TEST(NumberInput, RejectsEmptyAndNonDigitText) {
+  uint32_t value = 5;
+  EXPECT_FALSE(flashcards::parseClampedNumber("", 1, 100, value));
+  EXPECT_FALSE(flashcards::parseClampedNumber("1a", 1, 100, value));
+  EXPECT_FALSE(flashcards::parseClampedNumber("-3", 1, 100, value));
+  EXPECT_EQ(value, 5u);
 }
 
 TEST(CsvReader, ParsesRfc4180QuotingAndBom) {
