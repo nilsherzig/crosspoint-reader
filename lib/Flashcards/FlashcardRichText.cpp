@@ -5,8 +5,6 @@
 #include <cctype>
 #include <utility>
 
-#include "FlashcardTextLayout.h"
-
 namespace flashcards::richtext {
 namespace {
 
@@ -748,36 +746,6 @@ void drawRichLayout(const LayoutResult& layout, const int originX, const int ori
       canvas.drawText(originX + span.x, originY + offsetY + span.y, span.text.c_str(), span.style);
     }
   }
-}
-
-uint8_t selectAutoFitPointSize(const uint8_t preferredPointSize, const int bodyWidth, const int bodyHeight,
-                               const int preferredGap, const int questionExtraPad,
-                               const std::vector<Block>& questionBlocks, const std::vector<Block>* answerBlocks,
-                               const std::function<Metrics(uint8_t pointSize)>& metricsForSize) {
-  static constexpr std::array<uint8_t, 4> SIZES = {18, 16, 14, 12};
-  uint8_t chosen = 12;
-
-  for (const uint8_t sz : SIZES) {
-    if (sz > preferredPointSize) continue;
-    const Metrics metrics = metricsForSize(sz);
-    if (metrics.lineHeight <= 0) continue;
-
-    const int gap = std::min(preferredGap, std::max(0, bodyHeight - 2 * metrics.lineHeight));
-    const int maxQHeight = std::max(0, bodyHeight - gap) / 2;
-    const LayoutResult qLayout = layoutRichBlocks(questionBlocks, bodyWidth, maxQHeight, metrics);
-    if (qLayout.truncated) continue;
-
-    if (answerBlocks != nullptr && !answerBlocks->empty()) {
-      const auto split =
-          detail::cardTextLayout(bodyHeight, preferredGap, metrics.lineHeight, qLayout.totalHeight + questionExtraPad);
-      const LayoutResult aLayout = layoutRichBlocks(*answerBlocks, bodyWidth, split.answerHeight, metrics);
-      if (aLayout.truncated) continue;
-    }
-
-    chosen = sz;
-    break;
-  }
-  return chosen;
 }
 
 }  // namespace flashcards::richtext

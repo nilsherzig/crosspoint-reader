@@ -99,7 +99,6 @@ class FlashcardReviewActivity final : public Activity, private UiAppHost {
   flashcards::richtext::LayoutResult answerLayout;
   freeink::ui::Rect questionRect{};
   freeink::ui::Rect answerRect{};
-  uint8_t activeFontPointSize = 12;
   bool hasCardLayout = false;
   char progressText[32]{};
   char waitingText[64]{};

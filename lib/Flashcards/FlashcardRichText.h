@@ -87,12 +87,4 @@ LayoutResult layoutRichBlocks(const std::vector<Block>& blocks, int maxWidth, in
 void drawRichLayout(const LayoutResult& layout, int originX, int originY, int containerHeight, bool topAligned,
                     const Canvas& canvas);
 
-// Picks the largest point size <= preferredPointSize from {18, 16, 14, 12}
-// for which both question and (when shown) answer fit without truncation.
-// Falls back to 12 pt if even 12 pt overflows.
-uint8_t selectAutoFitPointSize(uint8_t preferredPointSize, int bodyWidth, int bodyHeight, int preferredGap,
-                               int questionExtraPad, const std::vector<Block>& questionBlocks,
-                               const std::vector<Block>* answerBlocks,
-                               const std::function<Metrics(uint8_t pointSize)>& metricsForSize);
-
 }  // namespace flashcards::richtext

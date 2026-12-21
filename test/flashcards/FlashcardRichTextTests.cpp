@@ -16,7 +16,6 @@ using flashcards::richtext::Metrics;
 using flashcards::richtext::parseRichBlocks;
 using flashcards::richtext::RunStyle;
 using flashcards::richtext::Script;
-using flashcards::richtext::selectAutoFitPointSize;
 
 size_t utf8CodepointCount(const std::string_view text) {
   size_t count = 0;
@@ -190,31 +189,6 @@ TEST(FlashcardRichText, TruncatesWithEllipsisWhenHeightExceeded) {
   EXPECT_TRUE(layout.truncated);
   ASSERT_FALSE(layout.spans.empty());
   EXPECT_EQ(layout.spans.back().text, "\xE2\x80\xA6");
-}
-
-TEST(FlashcardRichText, AutoFitStepsDownOnlyAsNeeded) {
-  const auto shortQ = parseRichBlocks("Was ist MSB?");
-  const auto shortA = parseRichBlocks("Most Significant Bit.");
-
-  std::string longText;
-  for (int i = 1; i <= 10; ++i) {
-    if (i > 1) longText.push_back('\n');
-    longText += std::to_string(i) + ". Schritt im Algorithmus mit Erklärung";
-  }
-  const auto longA = parseRichBlocks(longText);
-
-  const auto metricsForSize = [](const uint8_t pt) { return makeFixedMetrics(pt / 2 + 2, pt + 8); };
-
-  const uint8_t fittedShort = selectAutoFitPointSize(18, 360, 420, 16, 8, shortQ, &shortA, metricsForSize);
-  EXPECT_EQ(fittedShort, 18);
-
-  const uint8_t fittedLong = selectAutoFitPointSize(18, 360, 320, 16, 8, shortQ, &longA, metricsForSize);
-  EXPECT_LT(fittedLong, 18);
-  EXPECT_GE(fittedLong, 12);
-
-  // Never exceeds the configured preferred point size.
-  const uint8_t capped = selectAutoFitPointSize(14, 360, 420, 16, 8, shortQ, &shortA, metricsForSize);
-  EXPECT_EQ(capped, 14);
 }
 
 TEST(FlashcardRichText, DrawRichLayoutCentersVerticallyWhenNotTopAligned) {
