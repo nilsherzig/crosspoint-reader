@@ -59,6 +59,12 @@
       .book-detail dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
       .book-note { grid-column: 1 / -1; margin: 0; color: var(--label-color); font-size: 13px; }
       .stats-note { color: var(--label-color); font-size: 13px; margin: 16px 0 0; }
+      .stats-modes { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; }
+      .stats-mode { padding: 8px 20px; border: 1px solid var(--control-border); border-radius: 8px;
+                    background: transparent; color: var(--font-color); font-size: inherit; }
+      .stats-mode:hover { background: var(--accent-color-10); }
+      .stats-mode[aria-pressed="true"] { background: var(--accent-color); border-color: var(--accent-color);
+                                         color: #fff; }
       @media (max-width: 640px) {
         .stats-row .row-meta { display: none; }
         .month-bars { height: 120px; }
@@ -70,6 +76,11 @@
   <body class="web-ui">
     <!--#include file="shared/Header.html.inc" -->
 <main class="page-content">
+
+    <div class="stats-modes" role="group" aria-label="Statistics">
+      <button type="button" class="stats-mode" data-mode="reading" aria-pressed="true">Reading</button>
+      <button type="button" class="stats-mode" data-mode="flashcards" aria-pressed="false">Flashcards</button>
+    </div>
 
     <div class="card" id="statusCard">
       <p class="empty-state" id="status">Loading the reading history…</p>
@@ -83,15 +94,15 @@
       </div>
       <p class="stats-summary" id="monthSummary"></p>
       <div class="chart-scale" id="monthScale"></div>
-      <div class="month-bars" id="monthBars" role="group" aria-label="Reading time per day; select a day for its hours"></div>
+      <div class="month-bars" id="monthBars" role="group" aria-label="Time per day; select a day for its hours"></div>
       <div class="month-axis" id="monthAxis" aria-hidden="true"></div>
     </section>
 
     <section class="card" id="dayCard" hidden>
       <div class="stats-head">
-        <button type="button" class="stats-step" id="dayBack" aria-label="Previous day with reading time">&#8249;</button>
+        <button type="button" class="stats-step" id="dayBack" aria-label="Previous day with recorded time">&#8249;</button>
         <h2 id="dayTitle"></h2>
-        <button type="button" class="stats-step" id="dayForward" aria-label="Next day with reading time">&#8250;</button>
+        <button type="button" class="stats-step" id="dayForward" aria-label="Next day with recorded time">&#8250;</button>
       </div>
       <p class="stats-summary" id="daySummary"></p>
       <div class="day-track" id="dayTrack" role="img"></div>
@@ -100,7 +111,7 @@
     </section>
 
     <section class="card" id="booksCard" hidden>
-      <h2>Books</h2>
+      <h2 id="listTitle">Books</h2>
       <ul class="stats-rows" id="books"></ul>
       <p class="stats-note" id="allTime"></p>
     </section>
@@ -145,12 +156,13 @@
       return node;
     }
 
-    function parseSessions(text) {
+    // map turns a log line into a session with doc (the grouping key) and title.
+    function parseSessions(text, map) {
       const sessions = [];
       for (const line of text.split('\n')) {
         if (!line.trim()) continue;
         try {
-          const entry = JSON.parse(line);
+          const entry = map(JSON.parse(line));
           if (entry.doc && entry.start > 0 && entry.secs > 0) sessions.push(entry);
         } catch (err) {
           // A power cut can leave one unfinished line.
@@ -228,6 +240,27 @@
       return [...books.values()].sort((a, b) => b.last - a.last);
     }
 
+    // Flashcard decks: the time each deck was open and the cards rated in it.
+    function summarizeDecks(sessions) {
+      const decks = new Map();
+      for (const s of sessions) {
+        let deck = decks.get(s.doc);
+        if (!deck) {
+          deck = { doc: s.doc, title: s.doc, seconds: 0, sessions: 0, cards: 0, last: 0, lastTz: 0, days: new Set() };
+          decks.set(s.doc, deck);
+        }
+        deck.seconds += s.secs;
+        deck.sessions++;
+        deck.cards += s.cards || 0;
+        deck.days.add(Math.floor((s.start + (s.tz || 0) * 60) / DAY));
+        if (s.start >= deck.last) {
+          deck.last = s.start;
+          deck.lastTz = s.tz || 0;
+        }
+      }
+      return [...decks.values()].sort((a, b) => b.last - a.last);
+    }
+
     // Smallest round duration that is not below seconds: the top of the month chart's scale.
     function scaleFor(seconds) {
       for (const step of [900, 1800, 3600, 5400, 7200, 10800, 14400, 21600, 28800, 43200, 86400]) {
@@ -236,6 +269,52 @@
       return seconds;
     }
 
+    function deckDetail(deck) {
+      const detail = element('div', 'book-detail');
+      const column = element('div');
+      const group = element('dl');
+      const add = (label, value) => {
+        const row = element('div');
+        row.append(element('dt', '', label), element('dd', '', value));
+        group.append(row);
+      };
+      const dateOptions = { day: 'numeric', month: 'long', year: 'numeric' };
+      add('Time studied', formatDuration(deck.seconds));
+      add('Cards rated', String(deck.cards));
+      if (deck.cards) add('Per card', formatShortDuration(deck.seconds / deck.cards));
+      add('Sessions', String(deck.sessions));
+      add('Per session', formatDuration(deck.seconds / deck.sessions));
+      add('Days studied', String(deck.days.size));
+      add('Per study day', formatDuration(deck.seconds / deck.days.size));
+      add('First studied', formatDay(Math.min(...deck.days), dateOptions));
+      add('Last studied', formatDay(Math.floor((deck.last + deck.lastTz * 60) / DAY), dateOptions));
+      column.append(element('h3', '', 'Study'), group);
+      detail.append(column);
+      return detail;
+    }
+
+    const MODES = {
+      reading: {
+        url: '/api/reading-sessions', map: (s) => s, summarize: summarizeBooks, detail: bookDetail,
+        listTitle: 'Books', time: 'reading time', dayWord: 'reading day', progress: true,
+        meta: (book) => {
+          const percent = Math.floor(book.progress / 100) + '%';
+          return book.finished || !book.remaining ? percent : percent + ' · ' + formatDuration(book.remaining) + ' left';
+        },
+        loading: 'Loading the reading history…',
+        empty: 'No reading time recorded yet. It appears here after the first pages read on the device.',
+      },
+      flashcards: {
+        url: '/api/flashcard-sessions', map: (s) => ({ ...s, doc: s.deck, title: s.deck }), summarize: summarizeDecks,
+        detail: deckDetail, listTitle: 'Decks', time: 'study time', dayWord: 'study day', progress: false,
+        meta: (deck) => deck.cards + (deck.cards === 1 ? ' card · ' : ' cards · ') + deck.sessions +
+              (deck.sessions === 1 ? ' session' : ' sessions'),
+        loading: 'Loading the flashcard history…',
+        empty: 'No study time recorded yet. It appears here after a deck has been open on the device.',
+      },
+    };
+
+    let mode = MODES.reading;
     const state = { parts: [], byDay: new Map(), books: [], month: 0, day: null, today: 0, openBook: null };
 
     function activeDays() { return [...state.byDay.keys()].sort((a, b) => a - b); }
@@ -256,8 +335,8 @@
       const read = values.filter((value) => value > 0).length;
       const summary = document.getElementById('monthSummary');
       summary.replaceChildren(element('strong', '', formatDuration(total)));
-      summary.append(read === 0 ? 'no reading time in this month'
-        : 'on ' + read + ' of ' + count + ' days · ' + formatDuration(total / read) + ' per reading day');
+      summary.append(read === 0 ? 'no ' + mode.time + ' in this month'
+        : 'on ' + read + ' of ' + count + ' days · ' + formatDuration(total / read) + ' per ' + mode.dayWord);
 
       const scale = scaleFor(Math.max(...values));
       document.getElementById('monthScale').textContent = formatDuration(scale);
@@ -270,7 +349,7 @@
         const bar = element('button', 'month-bar');
         bar.type = 'button';
         const label = formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' +
-                      (value ? formatDuration(value) : 'no reading time');
+                      (value ? formatDuration(value) : 'no ' + mode.time);
         bar.title = label;
         bar.setAttribute('aria-label', label);
         bar.setAttribute('aria-pressed', String(day === state.day));
@@ -307,7 +386,7 @@
       document.getElementById('dayTitle').textContent = formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' });
       const summary = document.getElementById('daySummary');
       summary.replaceChildren(element('strong', '', formatDuration(total)));
-      if (total === 0) summary.append('no reading time on this day');
+      if (total === 0) summary.append('no ' + mode.time + ' on this day');
 
       const track = document.getElementById('dayTrack');
       track.replaceChildren();
@@ -332,8 +411,8 @@
         row.to = Math.max(row.to, Math.min(part.second + part.seconds, DAY - 60));
       }
       track.setAttribute('aria-label', parts.length
-        ? 'Reading time over the day, from ' + formatClock(Math.min(...parts.map((p) => p.second)))
-        : 'No reading time on this day');
+        ? 'Time over the day, from ' + formatClock(Math.min(...parts.map((p) => p.second)))
+        : 'No ' + mode.time + ' on this day');
 
       const list = document.getElementById('dayBooks');
       list.replaceChildren();
@@ -416,18 +495,18 @@
         const button = element('button', 'stats-row');
         button.type = 'button';
         button.setAttribute('aria-expanded', String(open));
-        const percent = Math.floor(book.progress / 100) + '%';
-        const meta = book.finished ? percent : book.remaining ? percent + ' · ' + formatDuration(book.remaining) + ' left'
-                                                              : percent;
-        button.append(element('span', 'row-title', book.title), element('span', 'row-meta', meta),
+        button.append(element('span', 'row-title', book.title), element('span', 'row-meta', mode.meta(book)),
                       element('span', 'row-value', formatDuration(book.seconds)));
         button.addEventListener('click', () => openBook(open ? null : book.doc, false));
-        const progress = element('div', 'book-progress');
-        const fill = element('span');
-        fill.style.width = Math.min(100, book.progress / 100) + '%';
-        progress.append(fill);
-        item.append(button, progress);
-        if (open) item.append(bookDetail(book));
+        item.append(button);
+        if (mode.progress) {
+          const progress = element('div', 'book-progress');
+          const fill = element('span');
+          fill.style.width = Math.min(100, book.progress / 100) + '%';
+          progress.append(fill);
+          item.append(progress);
+        }
+        if (open) item.append(mode.detail(book));
         item.dataset.doc = book.doc;
         list.append(item);
       }
@@ -437,7 +516,7 @@
       state.openBook = doc;
       renderBooks();
       if (!doc || !scroll) return;
-      const item = document.querySelector('#books li[data-doc="' + doc + '"]');
+      const item = [...document.querySelectorAll('#books li')].find((li) => li.dataset.doc === doc);
       if (item) {
         item.scrollIntoView({ block: 'start', behavior: 'smooth' });
         item.querySelector('button').focus({ preventScroll: true });
@@ -450,31 +529,37 @@
     }
 
     async function loadStats() {
+      for (const id of ['monthCard', 'dayCard', 'booksCard']) document.getElementById(id).hidden = true;
+      showStatus(mode.loading);
+      const loading = mode;
       let sessions;
       try {
-        const response = await fetch('/api/reading-sessions');
+        const response = await fetch(mode.url);
         if (!response.ok) throw new Error('HTTP ' + response.status);
-        sessions = parseSessions(await response.text());
+        sessions = parseSessions(await response.text(), mode.map);
       } catch (err) {
-        showStatus('Could not load the reading history: ' + err.message);
+        if (loading === mode) showStatus('Could not load the history: ' + err.message);
         return;
       }
+      if (loading !== mode) return;  // switched while loading
       if (sessions.length === 0) {
-        showStatus('No reading time recorded yet. It appears here after the first pages read on the device.');
+        showStatus(mode.empty);
         return;
       }
 
       state.parts = sessions.flatMap(dayParts);
+      state.byDay = new Map();
       for (const part of state.parts) state.byDay.set(part.day, (state.byDay.get(part.day) || 0) + part.seconds);
-      state.books = summarizeBooks(sessions);
+      state.books = mode.summarize(sessions);
+      state.day = null;
+      state.openBook = null;
       const now = new Date();
       state.today = Math.floor((now.getTime() / 1000 - now.getTimezoneOffset() * 60) / DAY);
 
       document.getElementById('statusCard').hidden = true;
+      document.getElementById('listTitle').textContent = mode.listTitle;
       for (const id of ['monthCard', 'dayCard', 'booksCard']) document.getElementById(id).hidden = false;
-      document.getElementById('monthBack').addEventListener('click', () => showMonth(state.month - 1));
-      document.getElementById('monthForward').addEventListener('click', () => showMonth(state.month + 1));
-      // Opens on today when it has reading time, otherwise on the last day that has.
+      // Opens on today when it has recorded time, otherwise on the last day that has.
       const days = activeDays();
       const openOn = state.byDay.has(state.today) ? state.today : days[days.length - 1];
       showMonth(monthIndex(openOn));
@@ -485,7 +570,23 @@
         'All time: ' + formatDuration(total) + ' on ' + days.length + ' days, in ' + sessions.length + ' sessions.';
     }
 
-    loadStats();
+    function selectMode(name) {
+      mode = MODES[name] || MODES.reading;
+      for (const button of document.querySelectorAll('.stats-mode')) {
+        button.setAttribute('aria-pressed', String(MODES[button.dataset.mode] === mode));
+      }
+      loadStats();
+    }
+
+    document.getElementById('monthBack').addEventListener('click', () => showMonth(state.month - 1));
+    document.getElementById('monthForward').addEventListener('click', () => showMonth(state.month + 1));
+    for (const button of document.querySelectorAll('.stats-mode')) {
+      button.addEventListener('click', () => {
+        history.replaceState(null, '', button.dataset.mode === 'reading' ? location.pathname : '#flashcards');
+        selectMode(button.dataset.mode);
+      });
+    }
+    selectMode(location.hash === '#flashcards' ? 'flashcards' : 'reading');
   </script>
   </body>
 </html>

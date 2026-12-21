@@ -15,7 +15,10 @@ class ReadingStatsActivity final : public UiListActivity {
   const char* headerTitle() const override;
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
+#if !(defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO)
+  // Opened straight from Home; on the X4 Pro the Stats menu opens it and Back returns there.
   void onBackButton() override { onGoHome(); }
+#endif
 
  private:
   static constexpr freeink::ui::ActionId ACTION_MONTH_STEP = ACTION_USER;

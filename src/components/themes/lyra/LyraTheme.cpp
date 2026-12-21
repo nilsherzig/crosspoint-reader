@@ -17,6 +17,7 @@
 #include "components/icons/blocks.h"
 #include "components/icons/book.h"
 #include "components/icons/bookmark.h"
+#include "components/icons/clock.h"
 #include "components/icons/cover.h"
 #include "components/icons/flashcards.h"
 #include "components/icons/folder.h"
@@ -44,6 +45,8 @@ const uint8_t* iconForName(UIIcon icon) {
       return BookIcon;
     case UIIcon::Recent:
       return RecentIcon;
+    case UIIcon::Clock:
+      return ClockIcon;
     case UIIcon::Settings:
       return Settings2Icon;
     case UIIcon::Transfer:

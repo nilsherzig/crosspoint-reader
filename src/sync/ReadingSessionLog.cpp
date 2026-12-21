@@ -38,7 +38,9 @@ constexpr int64_t MAX_FUTURE_SECONDS = 300;
 constexpr int64_t MIN_CHIP_EPOCH = 1735689600;
 constexpr int64_t MAX_CHIP_EPOCH = 4102444800;
 
-int utcOffsetMinutes(const time_t at) {
+}  // namespace
+
+int readingSessionLog::utcOffsetMinutes(const time_t at) {
   struct tm local;
   struct tm utc;
   localtime_r(&at, &local);
@@ -48,10 +50,7 @@ int utcOffsetMinutes(const time_t at) {
   return std::clamp(static_cast<int>((at - mktime(&utc)) / 60), -720, 840);
 }
 
-// Reads the line that starts at offset, without its newline, and moves offset past it.
-// An overlong line comes back empty. Returns false, leaving offset alone, when no
-// complete line is left: the end of the log, an unfinished last line, or a read error.
-bool readLine(HalFile& file, size_t& offset, char* line, const size_t size) {
+bool readingSessionLog::readLine(HalFile& file, size_t& offset, char* line, const size_t size) {
   size_t next = offset;
   bool overlong = false;
   while (file.seek(next)) {
@@ -70,6 +69,7 @@ bool readLine(HalFile& file, size_t& offset, char* line, const size_t size) {
   return false;
 }
 
+namespace {
 bool isDocumentId(const char* document) {
   return strlen(document) == 32 && strspn(document, "0123456789abcdefABCDEF") == 32;
 }
@@ -134,12 +134,15 @@ bool readingSessionLog::append(const std::string& document, const std::string& b
     length = SyncRequest::serialize(doc, line, MAX_LINE);
   }
   if (length == 0) return false;
-  line[length++] = '\n';
+  return appendLine(readingSessionLog::PATH, line, length);
+}
 
+bool readingSessionLog::appendLine(const char* path, char* line, size_t length) {
+  line[length++] = '\n';
   Storage.mkdir("/.crosspoint");
-  HalFile file = Storage.open(readingSessionLog::PATH, O_RDWR | O_CREAT | O_APPEND);
+  HalFile file = Storage.open(path, O_RDWR | O_CREAT | O_APPEND);
   if (!file) {
-    LOG_ERR("RSL", "Failed to open the reading session log");
+    LOG_ERR("RSL", "Failed to open %s", path);
     return false;
   }
   const size_t sizeBefore = file.size();
@@ -151,10 +154,10 @@ bool readingSessionLog::append(const std::string& document, const std::string& b
     ++length;
   }
   const bool written = file.write(line, length) == length;
-  // A partial line would swallow the next session appended after it.
+  // A partial line would swallow the next record appended after it.
   if (!written) file.truncate(sizeBefore);
   file.close();
-  if (!written) LOG_ERR("RSL", "Failed to append a reading session");
+  if (!written) LOG_ERR("RSL", "Failed to append to %s", path);
   return written;
 }
 

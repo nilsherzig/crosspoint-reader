@@ -25,6 +25,7 @@
 #include "home/FileBrowserActivity.h"
 #include "home/HomeActivity.h"
 #include "home/ReadingStatsActivity.h"
+#include "home/StatsMenuActivity.h"
 #include "library/LibraryListActivity.h"
 #include "network/CrossPointWebServerActivity.h"
 #include "network/UsbDriveActivity.h"
@@ -335,7 +336,11 @@ void ActivityManager::goToBrowser() {
 }
 
 void ActivityManager::goToReadingStats() {
+#if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO
+  auto activity = makeUniqueNoThrow<StatsMenuActivity>(renderer, mappedInput);
+#else
   auto activity = makeUniqueNoThrow<ReadingStatsActivity>(renderer, mappedInput);
+#endif
   if (!activity) {
     LOG_ERR("ACT", "OOM: reading stats activity");
     return;
@@ -394,7 +399,7 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
       initialMenuItem = HomeMenuItem::OPDS_BROWSER;
     } else if (activityName == "FlashcardDecks") {
       initialMenuItem = HomeMenuItem::FLASHCARDS;
-    } else if (activityName == "ReadingStats") {
+    } else if (activityName == "ReadingStats" || activityName == "StatsMenu") {
       initialMenuItem = HomeMenuItem::READING_STATS;
     } else if (activityName == "CrossPointWebServer") {
       initialMenuItem = HomeMenuItem::FILE_TRANSFER;

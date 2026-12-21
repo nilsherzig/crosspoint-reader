@@ -12,6 +12,7 @@
 #include "UITheme.h"
 #include "icons/blocks.h"
 #include "icons/book.h"
+#include "icons/clock.h"
 #include "icons/flashcards.h"
 #include "icons/folder.h"
 #include "icons/library.h"
@@ -42,6 +43,8 @@ const uint8_t* tabIconBitmap(const UIIcon icon) {
       return FlashcardsIcon;
     case UIIcon::Recent:
       return RecentIcon;
+    case UIIcon::Clock:
+      return ClockIcon;
     case UIIcon::Transfer:
       return TransferIcon;
     case UIIcon::Settings:

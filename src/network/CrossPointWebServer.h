@@ -127,7 +127,8 @@ class CrossPointWebServer {
 
   // Font management handlers
   void handleFontsPage() const;
-  void handleReadingSessions() const;
+  // Streams an append-only session log (reading or flashcard) to the stats page.
+  void handleSessionLog(const char* path) const;
   void handleFontList() const;
   void handleFontUpload();
   void handleFontUploadData();

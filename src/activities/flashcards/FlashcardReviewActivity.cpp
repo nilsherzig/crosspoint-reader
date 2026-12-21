@@ -22,6 +22,8 @@
 #include <utility>
 
 #include "fontIds.h"
+#include "sync/FlashcardSessionLog.h"
+#include "sync/ReadingSessionLog.h"
 
 namespace fui = freeink::ui;
 
@@ -181,6 +183,10 @@ void FlashcardReviewActivity::onEnter() {
   }
   queue.dueCards.resize(readyDueCount);
 
+  studyStartEpoch = readingSessionLog::clockNow();
+  studyStartMs = millis();
+  studyCards = 0;
+
   phase = queue.dueCards.empty() ? Phase::New : Phase::Due;
   if (phase == Phase::New && queue.newCards.empty() && pendingLearningCards.empty()) phase = Phase::Complete;
   duePosition = 0;
@@ -193,6 +199,8 @@ void FlashcardReviewActivity::onEnter() {
 
 void FlashcardReviewActivity::onExit() {
   LOG_DBG("FLASH", "Study session closing: deck=%s phase=%s", deck.name.c_str(), phaseName());
+  // Home and sleep replace this activity, so onExit covers them too.
+  recordStudySession();
   if (!flashcards::FlashcardStore::saveStudySnapshot(deck, queue)) {
     LOG_ERR("FLASH", "Could not save study snapshot for %s", deck.name.c_str());
   }
@@ -218,6 +226,16 @@ void FlashcardReviewActivity::onExit() {
   answerLayout = flashcards::richtext::LayoutResult{};
   hasCardLayout = false;
   Activity::onExit();
+}
+
+void FlashcardReviewActivity::recordStudySession() {
+  if (studyStartEpoch <= 0) return;
+  const uint32_t seconds = (millis() - studyStartMs) / 1000;
+  if (seconds >= flashcardSessionLog::MIN_SECONDS &&
+      !flashcardSessionLog::append(deck.name, studyStartEpoch, seconds, studyCards)) {
+    LOG_ERR("FLASH", "Could not record the study session of %s", deck.name.c_str());
+  }
+  studyStartEpoch = 0;
 }
 
 void FlashcardReviewActivity::screenTrampoline(UiScreen& screen, void* user) {
@@ -488,6 +506,7 @@ void FlashcardReviewActivity::rate(const flashcards::Rating rating) {
   queue.reviewCount =
       flashcards::detail::countAfterReviewEvent(queue.reviewCount, flashcards::detail::ReviewCountEvent::Review);
   if (queue.firstReviewDay < 0) queue.firstReviewDay = static_cast<int32_t>(now / 86400);
+  ++studyCards;
   lastRating = previous;
   undoIndicatorUntil = 0;
   advance();
@@ -519,6 +538,7 @@ void FlashcardReviewActivity::undo() {
   flashcards::FlashcardStore::noteHistoryAppend(queue);
   queue.reviewCount =
       flashcards::detail::countAfterReviewEvent(queue.reviewCount, flashcards::detail::ReviewCountEvent::Undo);
+  if (studyCards > 0) --studyCards;
   phase = lastRating.phase;
   duePosition = lastRating.duePosition;
   newPosition = lastRating.newPosition;

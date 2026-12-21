@@ -24,6 +24,7 @@ class FlashcardReviewActivity final : public Activity, private UiAppHost {
 
   void onEnter() override;
   void onExit() override;
+  void prepareForSleep() override { recordStudySession(); }
   void loop() override;
   void render(RenderLock&&) override;
 
@@ -45,6 +46,8 @@ class FlashcardReviewActivity final : public Activity, private UiAppHost {
   void rate(flashcards::Rating rating);
   void advance();
   void finishSession();
+  // Appends the time the deck has been open to the session log and stops the clock.
+  void recordStudySession();
   void undo();
   bool undoTouchEnabled() const;
   bool undoSideEnabled(MappedInputManager::Button button) const;
@@ -101,6 +104,10 @@ class FlashcardReviewActivity final : public Activity, private UiAppHost {
   freeink::ui::Rect answerRect{};
   bool hasCardLayout = false;
   char progressText[32]{};
+  // Study session for the time statistics; studyStartEpoch is 0 while none runs.
+  int64_t studyStartEpoch = 0;
+  uint32_t studyStartMs = 0;
+  uint32_t studyCards = 0;
   char waitingText[64]{};
 };
 

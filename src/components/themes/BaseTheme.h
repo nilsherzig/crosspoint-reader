@@ -148,7 +148,8 @@ enum UIIcon {
   Bookmark,
   Flashcards,
   Usb,
-  Blocks
+  Blocks,
+  Clock
 };
 
 // Default theme implementation (Classic Theme)

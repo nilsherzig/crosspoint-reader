@@ -1,8 +1,11 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <ctime>
 #include <string>
 
+class HalFile;
 class SyncRequest;
 
 // Append-only history of measured reading sessions on the SD card
@@ -49,6 +52,17 @@ struct Entry {
 // Calls visit for every readable session, oldest first. The strings are valid only during the call.
 // Returns false when the log exists but cannot be read; a missing log is an empty history.
 bool forEach(void (*visit)(const Entry& entry, void* context), void* context);
+
+// Shared with the flashcard session log.
+// UTC offset in minutes at that time, from the configured time zone.
+int utcOffsetMinutes(time_t at);
+// Reads the line that starts at offset, without its newline, and moves offset past it.
+// An overlong line comes back empty. Returns false, leaving offset alone, when no
+// complete line is left: the end of the log, an unfinished last line, or a read error.
+bool readLine(HalFile& file, size_t& offset, char* line, size_t size);
+// Appends line (length bytes, no newline) and a newline to the log at path. line needs
+// two spare bytes: one before it, for ending an unfinished last line, and one after it.
+bool appendLine(const char* path, char* line, size_t length);
 
 // Uploads sessions the configured account has not acknowledged, oldest first.
 // One call sends a bounded number; the rest follow on later syncs.

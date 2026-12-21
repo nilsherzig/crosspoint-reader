@@ -49,7 +49,7 @@ const char* menuLabel(const HomeMenuItem item) {
     case HomeMenuItem::FLASHCARDS:
       return tr(STR_FLASHCARDS);
     case HomeMenuItem::READING_STATS:
-      return tr(STR_READING_STATS);
+      return tr(STR_STATS);
     case HomeMenuItem::FILE_TRANSFER:
       return tr(STR_FILE_TRANSFER);
     case HomeMenuItem::SETTINGS_MENU:
@@ -72,7 +72,7 @@ UIIcon menuIcon(const HomeMenuItem item) {
     case HomeMenuItem::FLASHCARDS:
       return Flashcards;
     case HomeMenuItem::READING_STATS:
-      return Recent;
+      return Clock;
     case HomeMenuItem::FILE_TRANSFER:
       return Transfer;
     case HomeMenuItem::SETTINGS_MENU:

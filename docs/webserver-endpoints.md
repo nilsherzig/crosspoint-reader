@@ -324,6 +324,22 @@ the lowest and highest whole-book progress of the session in basis points
 their number, and `pos` the position at the last counted page. Sessions written
 by firmware before 2.0.2 lack these three fields.
 
+### `GET /api/flashcard-sessions`
+
+X4 Pro only. Returns the flashcard study history in the same form, one closed
+deck session per line, oldest first.
+
+```bash
+curl http://crosspoint.local/api/flashcard-sessions
+```
+
+```json
+{"deck":"Spanish","start":1796467200,"secs":900,"tz":60,"cards":42}
+```
+
+`deck` is the deck name, `secs` the seconds the deck was open, and `cards` the
+number of ratings that were not undone.
+
 ## Font Management API
 
 ### `GET /api/fonts`

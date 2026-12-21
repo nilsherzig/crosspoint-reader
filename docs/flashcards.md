@@ -99,6 +99,10 @@ On the front, tapping the card or pressing either page-side button reveals the a
 
 When enabled, the session-complete screen shows the deck's lifetime total of effective reviews (ratings, not distinct cards), including cards later removed from the CSV. Undone ratings do not count. When the optional forecast is enabled, unseen cards remain, and at least one rating exists, it also gives an approximate month when all current cards will have been introduced, based on distinct cards introduced in the current CSV since the first review day. History replay and live ratings maintain these totals for the saved study snapshot without rereading the SD card at completion. The estimate is a lifetime average, not a daily commitment; long pauses or changes to the deck can skew it. **Done** is the only completion action. Additional new cards can only be chosen by deliberately selecting the deck again in the deck list.
 
+## Study time
+
+Each time a deck closes, one line is appended to `/.crosspoint/flashcard_sessions.jsonl`: the deck name, the start time, the seconds the deck was open, the UTC offset, and the number of ratings kept after undo. The session ends when the study screen is left by Back, Home, or sleep. Sessions shorter than 10 seconds and sessions without a synchronized clock are not recorded. A power loss while a deck is open loses that session. Home → **Stats** → **Flashcards** and the web **Stats** page read this file only when they open.
+
 ## Identity, import, and persistence
 
 The CSV is authoritative. Parsed text and fixed-size card records are cached under `/.crosspoint/flashcards/`. A deck is reparsed when its FAT modification date/time or byte size changes, or after a file is written to `/flashcards/` through the web interface upload (HTTP or WebSocket) or WebDAV `PUT`. These cases are explicit because a replaced file can keep both its size and its timestamp. Cache payloads have CRC-32 protection and are rebuilt from CSV when damaged.
