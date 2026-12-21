@@ -55,6 +55,13 @@ int scriptFontId(const uint8_t pointSize) {
   }
 }
 
+// Advance width, not ink width: getTextWidth() measures the glyph bounding
+// box, so a space measures 0 px and words placed one by one would touch.
+int advanceWidth(const GfxRenderer& renderer, const int fontId, const char* text, const EpdFontFamily::Style style) {
+  return renderer.getTextAdvanceX(fontId, text, style, 0, BidiUtils::BidiBaseDir::AUTO,
+                                  GfxRenderer::TextMeasureMode::Rendered);
+}
+
 EpdFontFamily::Style toEpdStyle(const flashcards::richtext::RunStyle style) {
   if (style.bold && style.italic) return EpdFontFamily::BOLD_ITALIC;
   if (style.bold) return EpdFontFamily::BOLD;
@@ -371,11 +378,7 @@ void FlashcardReviewActivity::buildScreen(UiScreen& screen) {
   const int preferredGap = theme.spaceLg;
   const int questionExtraPad = theme.spaceMd;
 
-  activeFontPointSize = flashcards::richtext::selectAutoFitPointSize(
-      config.fontPointSize, body.width, body.height, preferredGap, questionExtraPad, frontBlocks,
-      answerShown ? &backBlocks : nullptr, [this](const uint8_t pt) { return makeCardMetrics(pt); });
-
-  const auto metrics = makeCardMetrics(activeFontPointSize);
+  const auto metrics = makeCardMetrics(config.fontPointSize);
   const int gap = std::min(preferredGap, std::max(0, body.height - 2 * metrics.lineHeight));
   const int maxQuestionHeight = std::max(0, body.height - gap) / 2;
   const auto measuredQuestion =
@@ -674,8 +677,8 @@ void FlashcardReviewActivity::showError(const ErrorKind kind, const std::string&
 
 void FlashcardReviewActivity::drawCardContent() {
   if (!hasCardLayout) return;
-  const int mainFont = cardFontId(activeFontPointSize);
-  const int subFont = scriptFontId(activeFontPointSize);
+  const int mainFont = cardFontId(config.fontPointSize);
+  const int subFont = scriptFontId(config.fontPointSize);
 
   flashcards::richtext::Canvas canvas;
   canvas.drawText = [this, mainFont, subFont](const int x, const int y, const char* text,
@@ -723,19 +726,19 @@ int FlashcardReviewActivity::measureStyledSpan(const int fontId, const std::stri
   const std::string owned(text);
   const EpdFontFamily::Style desired = toEpdStyle(style);
   if (desired == EpdFontFamily::REGULAR) {
-    return renderer.getTextWidth(fontId, owned.c_str(), EpdFontFamily::REGULAR);
+    return advanceWidth(renderer, fontId, owned.c_str(), EpdFontFamily::REGULAR);
   }
   const auto& fontMap = renderer.getFontMap();
   const auto it = fontMap.find(fontId);
   if (it == fontMap.end()) {
-    return renderer.getTextWidth(fontId, owned.c_str(), desired);
+    return advanceWidth(renderer, fontId, owned.c_str(), desired);
   }
   int totalWidth = 0;
   std::string segBuf;
   forEachStyleSegment(it->second, desired, std::string_view(owned),
                       [&](const std::string_view seg, const EpdFontFamily::Style styleToUse) {
                         segBuf.assign(seg.data(), seg.size());
-                        totalWidth += renderer.getTextWidth(fontId, segBuf.c_str(), styleToUse);
+                        totalWidth += advanceWidth(renderer, fontId, segBuf.c_str(), styleToUse);
                       });
   return totalWidth;
 }
@@ -760,7 +763,7 @@ void FlashcardReviewActivity::drawStyledSpan(const int fontId, const int x, cons
                       [&](const std::string_view seg, const EpdFontFamily::Style styleToUse) {
                         segBuf.assign(seg.data(), seg.size());
                         renderer.drawText(fontId, cursorX, y, segBuf.c_str(), true, styleToUse);
-                        cursorX += renderer.getTextWidth(fontId, segBuf.c_str(), styleToUse);
+                        cursorX += advanceWidth(renderer, fontId, segBuf.c_str(), styleToUse);
                       });
 }
 
