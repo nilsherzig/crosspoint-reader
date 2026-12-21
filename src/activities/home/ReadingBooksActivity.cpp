@@ -7,7 +7,6 @@
 #include <cstdio>
 
 #include "ReadingBookActivity.h"
-#include "ReadingStatsUi.h"
 #include "sync/ReadingSessionLog.h"
 
 namespace fui = freeink::ui;
@@ -51,9 +50,10 @@ void ReadingBooksActivity::onEnter() {
 const char* ReadingBooksActivity::headerTitle() const { return tr(STR_STATS_BOOKS); }
 
 void ReadingBooksActivity::provideRow(void* context, const uint16_t index, fui::ListItem& item) {
-  const auto* self = static_cast<const ReadingBooksActivity*>(context);
+  auto* self = static_cast<ReadingBooksActivity*>(context);
   const ReadingStats::Book& book = self->stats.book(index);
   item.label = book.title[0] != '\0' ? book.title : book.document;
+  item.icon = self->disc.draw(book.progressBp);
   if (self->texts) {
     item.subtitle = self->texts[index].detail;
     item.value = self->texts[index].value;

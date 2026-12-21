@@ -9,9 +9,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include "activities/home/ReadingChartLayout.h"
 #include "activities/home/ReadingStatsUi.h"
-#include "components/UITheme.h"
 #include "sync/FlashcardSessionLog.h"
 
 namespace fui = freeink::ui;
@@ -36,6 +34,7 @@ void FlashcardStatsActivity::onEnter() {
     load();
   }
   UiListActivity::onEnter();
+  readingstatsui::bindFigureFont(uiTarget);
   app.on(
       ACTION_MONTH_STEP,
       [](const fui::ActionEvent& event, void* user) {
@@ -79,14 +78,6 @@ void FlashcardStatsActivity::load() {
   if (!read) LOG_ERR("STATS", "Could not read the flashcard session log");
   std::sort(decks, decks + deckCount, [](const Deck& a, const Deck& b) { return a.last > b.last; });
 
-  snprintf(monthTitle, sizeof(monthTitle), tr(STR_STATS_MONTH_YEAR), readingstatsui::monthName(shownMonth),
-           static_cast<unsigned>(shownYear));
-  readingstatsui::formatDuration(monthTotal, sizeof(monthTotal), month.monthSeconds());
-  snprintf(daysStudied, sizeof(daysStudied), tr(STR_STATS_DAYS_READ), static_cast<unsigned>(month.activeDays()),
-           static_cast<unsigned>(month.dayCount()));
-  readingstatsui::formatDuration(scaleLabel, sizeof(scaleLabel), readingchart::scaleFor(month.maxDaySeconds()));
-  for (int day = 1; day <= 31; ++day) dayValues[day - 1] = day <= month.dayCount() ? month.daySeconds(day) : 0;
-
   for (int i = 0; i < deckCount; ++i) {
     readingstatsui::formatDuration(texts[i].value, sizeof(texts[i].value), decks[i].seconds);
     snprintf(texts[i].detail, sizeof(texts[i].detail), tr(STR_FLASHCARD_STATS_DECK_DETAIL),
@@ -101,16 +92,8 @@ void FlashcardStatsActivity::load() {
   }
 }
 
-bool FlashcardStatsActivity::canStep(const int delta) const {
-  if (!month.hasHistory()) return false;
-  // Months outside the log, and after the current one, have nothing to show.
-  if (delta < 0) return month.earliestDay() < month.firstDay();
-  const int32_t last = today != rc::Month::NO_DAY && today > month.latestDay() ? today : month.latestDay();
-  return last >= month.firstDay() + month.dayCount();
-}
-
 void FlashcardStatsActivity::stepMonth(const int delta) {
-  if (!canStep(delta)) return;
+  if (!readingstatsui::canStepMonth(month, today, delta)) return;
   app.clearTapFlash();
   {
     // The render task reads the rows and the month.
@@ -126,39 +109,13 @@ void FlashcardStatsActivity::stepMonth(const int delta) {
 
 const char* FlashcardStatsActivity::headerTitle() const { return tr(STR_FLASHCARDS); }
 
-void FlashcardStatsActivity::drawMonthBand(UiScreen& screen) {
-  const fui::ThemeTokens& theme = screen.theme();
-  fui::DrawTarget& target = screen.target();
-  const int16_t side = static_cast<int16_t>(UITheme::getInstance().getMetrics().contentSidePadding);
-  readingstatsui::stepBand(screen, monthTitle, ACTION_MONTH_STEP, canStep(-1), canStep(1));
-
-  // Month total on the left, days with study time on the right.
-  const int16_t lineHeight = target.lineHeight(theme.bodyText.font);
-  const fui::Rect summary = screen.takeTop(lineHeight, theme.spaceSm).inset(fui::Insets{0, side, 0, side});
-  target.text(summary, monthTotal, theme.bodyText);
-  fui::TextStyle daysStyle = theme.smallText;
-  daysStyle.align = fui::TextAlign::Right;
-  target.text(summary, daysStudied, daysStyle);
-
-  readingstatsui::BarChart chart;
-  chart.values = dayValues;
-  chart.count = month.dayCount();
-  chart.scaleMax = readingchart::scaleFor(month.maxDaySeconds());
-  chart.scaleLabel = scaleLabel;
-  chart.marked =
-      today >= month.firstDay() && today < month.firstDay() + month.dayCount() ? today - month.firstDay() : -1;
-  chart.firstLabel = 1;
-  chart.labelStep = 7;
-  readingstatsui::drawBarChart(target, theme, readingstatsui::takeChartArea(screen), chart);
-}
-
 void FlashcardStatsActivity::buildScreen(UiScreen& screen) {
   readingstatsui::placeBelowHeader(screen);
   if (!month.hasHistory()) {
     screen.centeredText(tr(STR_FLASHCARD_STATS_EMPTY));
     return;
   }
-  drawMonthBand(screen);
+  readingstatsui::monthOverview(screen, month, today, ACTION_MONTH_STEP);
 
   fui::ListProps props;
   props.items = rows;

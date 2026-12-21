@@ -38,22 +38,15 @@ class FlashcardStatsActivity final : public UiListActivity {
   void load();
   void addSession(const char* deck, int64_t start, uint32_t seconds, uint32_t cards);
   void stepMonth(int delta);
-  bool canStep(int delta) const;
-  void drawMonthBand(UiScreen& screen);
 
   readingcalendar::Month month;
   int32_t today = readingcalendar::Month::NO_DAY;
   int16_t shownYear = 1970;
   uint8_t shownMonth = 1;
-  uint32_t dayValues[31] = {};
   Deck decks[MAX_DECKS]{};
   int deckCount = 0;
   freeink::ui::ListItem rows[MAX_DECKS]{};
   RowText texts[MAX_DECKS]{};
-  char monthTitle[40] = "";
-  char monthTotal[20] = "";
-  char daysStudied[32] = "";
-  char scaleLabel[20] = "";
 };
 
 #endif

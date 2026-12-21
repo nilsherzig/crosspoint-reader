@@ -27,32 +27,36 @@ int32_t today();
 
 ReadingStats::Session toSession(const readingSessionLog::Entry& entry);
 
-struct BarChart {
-  const uint32_t* values = nullptr;
-  int count = 0;
-  uint32_t scaleMax = 0;
-  // Printed at the top of the scale; must outlive the call.
-  const char* scaleLabel = nullptr;
-  // Bar that gets a marker below the baseline; -1 for none.
-  int marked = -1;
-  // Every labelStep-th bar is numbered under its center, the first one with firstLabel.
-  int firstLabel = 0;
-  int labelStep = 1;
-};
+// Binds the large figures' font. Call before the first render of a screen that draws them.
+void bindFigureFont(freeink::ui::GfxRendererTarget& target);
 
-void drawBarChart(freeink::ui::DrawTarget& target, const freeink::ui::ThemeTokens& theme, freeink::ui::Rect area,
-                  const BarChart& chart);
+// Whether another month with something to show lies before (-1) or after (1) this one.
+bool canStepMonth(const readingcalendar::Month& month, int32_t today, int delta);
+
+// Month step band, total and average, and the reading time per day as bars.
+// Takes its bands from the top of the screen body; the action is stepBand()'s.
+void monthOverview(UiAppHost::UiScreen& screen, const readingcalendar::Month& month, int32_t today,
+                   freeink::ui::ActionId stepAction);
 
 // The day as one bar from 0 to 24 h, filled where it was read, with the hours below it.
 // Takes its band from the top of the screen body, inset to the content sides.
 void dayTimeline(UiAppHost::UiScreen& screen, const readingcalendar::Day& day);
 
-// A row with a centered bold title between two touch targets that step back and forward.
+// A row with a centered title between two touch targets that step back and forward.
 // The action receives -1 or 1; a direction that cannot be stepped draws no arrow.
-void stepBand(UiAppHost::UiScreen& screen, const char* title, freeink::ui::ActionId action, bool canStepBack,
-              bool canStepForward);
-// Takes the chart's band from the top of the screen body, inset to the content sides.
-freeink::ui::Rect takeChartArea(UiAppHost::UiScreen& screen);
+void stepBand(UiAppHost::UiScreen& screen, const char* title, freeink::ui::TextStyle titleStyle,
+              freeink::ui::ActionId action, bool canStepBack, bool canStepForward);
+// Bold text in the font of bindFigureFont().
+freeink::ui::TextStyle figureStyle();
+
+// Book progress as a disc that fills clockwise, for a list row's icon.
+struct ProgressDisc {
+  static constexpr int SIZE = 32;
+  uint8_t bits[SIZE * SIZE / 8];
+  // Redraws bits; the reference stays valid until the next call.
+  freeink::ui::BitmapRef draw(uint16_t progressBp);
+};
+
 // Content margin below the header and above the button hints, with the usual top spacing.
 void placeBelowHeader(UiAppHost::UiScreen& screen);
 

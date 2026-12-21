@@ -24,6 +24,7 @@ void ReadingDayActivity::onEnter() {
   if (!rowData) LOG_ERR("STATS", "OOM: %u bytes for the day's books", static_cast<unsigned>(sizeof(Row) * MAX_ROWS));
   load();
   UiListActivity::onEnter();
+  readingstatsui::bindFigureFont(uiTarget);
   app.on(
       ACTION_DAY_STEP,
       [](const fui::ActionEvent& event, void* user) { static_cast<ReadingDayActivity*>(user)->stepDay(event.value); },
@@ -121,8 +122,9 @@ void ReadingDayActivity::buildScreen(UiScreen& screen) {
   readingstatsui::placeBelowHeader(screen);
   const fui::ThemeTokens& theme = screen.theme();
   // The day's total between the steps to the neighboring days with reading time.
-  readingstatsui::stepBand(screen, total, ACTION_DAY_STEP, earlierDay != shownDay, laterDay != shownDay);
-
+  readingstatsui::stepBand(screen, total, readingstatsui::figureStyle(), ACTION_DAY_STEP, earlierDay != shownDay,
+                           laterDay != shownDay);
+  screen.spacer(theme.spaceMd);
   readingstatsui::dayTimeline(screen, day);
 
   fui::ListProps props;

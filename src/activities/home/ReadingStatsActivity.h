@@ -32,20 +32,13 @@ class ReadingStatsActivity final : public UiListActivity {
   // Reads the log for the month shown and rebuilds the rows.
   void load();
   void stepMonth(int delta);
-  bool canStep(int delta) const;
-  void drawMonthBand(UiScreen& screen);
 
   readingcalendar::Month month;
   int32_t today = readingcalendar::Month::NO_DAY;
   int16_t shownYear = 1970;
   uint8_t shownMonth = 1;
-  uint32_t dayValues[31] = {};
   freeink::ui::ListItem rows[MAX_ROWS]{};
   RowText texts[MAX_ROWS]{};
   int32_t rowDays[MAX_ROWS] = {};
   int rowCount = 0;
-  char monthTitle[40] = "";
-  char monthTotal[20] = "";
-  char daysRead[32] = "";
-  char scaleLabel[20] = "";
 };

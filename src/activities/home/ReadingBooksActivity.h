@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include "ReadingStatsUi.h"
 #include "activities/UiListActivity.h"
 #include "sync/ReadingStats.h"
 
@@ -26,4 +27,6 @@ class ReadingBooksActivity final : public UiListActivity {
 
   ReadingStats stats;
   std::unique_ptr<RowText[]> texts;
+  // Icon of the row being laid out or drawn.
+  readingstatsui::ProgressDisc disc;
 };
