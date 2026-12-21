@@ -13,6 +13,7 @@
 #include <ReviewForecast.h>
 #include <ReviewUndo.h>
 #include <StudyQueueBuilder.h>
+#include <Utf8.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -20,7 +21,6 @@
 #include <limits>
 #include <utility>
 
-#include "components/UIScale.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -43,6 +43,61 @@ int cardFontId(const uint8_t pointSize) {
       return NOTOSANS_18_FONT_ID;
     default:
       return NOTOSANS_12_FONT_ID;
+  }
+}
+
+int scriptFontId(const uint8_t pointSize) {
+  switch (pointSize) {
+    case 18:
+      return NOTOSANS_14_FONT_ID;
+    default:
+      return NOTOSANS_12_FONT_ID;
+  }
+}
+
+EpdFontFamily::Style toEpdStyle(const flashcards::richtext::RunStyle style) {
+  if (style.bold && style.italic) return EpdFontFamily::BOLD_ITALIC;
+  if (style.bold) return EpdFontFamily::BOLD;
+  if (style.italic) return EpdFontFamily::ITALIC;
+  return EpdFontFamily::REGULAR;
+}
+
+template <typename Fn>
+void forEachStyleSegment(const EpdFontFamily& family, const EpdFontFamily::Style desired, const std::string_view text,
+                         Fn&& fn) {
+  if (text.empty()) return;
+  if (desired == EpdFontFamily::REGULAR) {
+    fn(text, EpdFontFamily::REGULAR);
+    return;
+  }
+
+  const char* const base = text.data();
+  const char* const end = base + text.size();
+  const char* segStart = base;
+  EpdFontFamily::Style segStyle = desired;
+  bool hasSeg = false;
+
+  const char* cur = base;
+  while (cur < end) {
+    const char* const charStart = cur;
+    const auto* ucur = reinterpret_cast<const unsigned char*>(cur);
+    const uint32_t cp = utf8NextCodepoint(&ucur);
+    cur = reinterpret_cast<const char*>(ucur);
+    if (cur > end) cur = end;
+
+    const EpdFontFamily::Style charStyle = family.hasCodepoint(cp, desired) ? desired : EpdFontFamily::REGULAR;
+    if (!hasSeg) {
+      segStart = charStart;
+      segStyle = charStyle;
+      hasSeg = true;
+    } else if (charStyle != segStyle) {
+      fn(std::string_view(segStart, static_cast<size_t>(charStart - segStart)), segStyle);
+      segStart = charStart;
+      segStyle = charStyle;
+    }
+  }
+  if (hasSeg && segStart < end) {
+    fn(std::string_view(segStart, static_cast<size_t>(end - segStart)), segStyle);
   }
 }
 }  // namespace
@@ -150,6 +205,11 @@ void FlashcardReviewActivity::onExit() {
   pendingLearningCards = std::vector<uint16_t>{};
   frontText.clear();
   backText.clear();
+  frontBlocks.clear();
+  backBlocks.clear();
+  questionLayout = flashcards::richtext::LayoutResult{};
+  answerLayout = flashcards::richtext::LayoutResult{};
+  hasCardLayout = false;
   Activity::onExit();
 }
 
@@ -231,12 +291,14 @@ void FlashcardReviewActivity::render(RenderLock&&) {
   LOG_DBG("FLASH", "Screen render started: phase=%s answer=%s", phaseName(), answerShown ? "shown" : "hidden");
   renderer.clearScreen();
   renderUi();
+  drawCardContent();
   renderer.displayBuffer();
   LOG_DBG("FLASHPERF", "op=render_screen status=ok duration_us=%lu phase=%s answer=%s",
           static_cast<unsigned long>(micros() - startedMicros), phaseName(), answerShown ? "shown" : "hidden");
 }
 
 void FlashcardReviewActivity::buildScreen(UiScreen& screen) {
+  hasCardLayout = false;
   const auto& theme = screen.theme();
   screen.setContentMargin(fui::Insets{theme.spaceMd, theme.spaceLg, theme.spaceMd, theme.spaceLg});
   screen.header(deck.name.c_str(), nullptr, undoIndicatorUntil != 0 ? tr(STR_FLASHCARD_UNDONE) : progressText);
@@ -306,42 +368,25 @@ void FlashcardReviewActivity::buildScreen(UiScreen& screen) {
   }
 
   const fui::Rect body = screen.body();
-  // The adapter has three font slots. Rebind the title slot only while painting
-  // card text, leaving the already-drawn header/footer at the theme's UI size.
-  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, cardFontId(config.fontPointSize));
-  const int16_t lineHeight = screen.target().lineHeight(fui::GfxRendererTarget::FONT_TITLE);
-  fui::TextStyle textStyle = theme.bodyText;
-  textStyle.font = fui::GfxRendererTarget::FONT_TITLE;
-  textStyle.bold = false;
-  textStyle.align = fui::TextAlign::Left;
-
   const int preferredGap = theme.spaceLg;
-  const int gap = std::min(preferredGap, std::max(0, body.height - 2 * lineHeight));
+  const int questionExtraPad = theme.spaceMd;
+
+  activeFontPointSize = flashcards::richtext::selectAutoFitPointSize(
+      config.fontPointSize, body.width, body.height, preferredGap, questionExtraPad, frontBlocks,
+      answerShown ? &backBlocks : nullptr, [this](const uint8_t pt) { return makeCardMetrics(pt); });
+
+  const auto metrics = makeCardMetrics(activeFontPointSize);
+  const int gap = std::min(preferredGap, std::max(0, body.height - 2 * metrics.lineHeight));
   const int maxQuestionHeight = std::max(0, body.height - gap) / 2;
-  textStyle.maxLines = flashcards::detail::cardTextLines(maxQuestionHeight, lineHeight);
-  const int measuredQuestionHeight =
-      textStyle.maxLines > 0 ? fui::measureWrappedText(screen.target(), frontText.c_str(), textStyle, body.width).height
-                             : 0;
-  const auto layout =
-      flashcards::detail::cardTextLayout(body.height, preferredGap, lineHeight, measuredQuestionHeight + theme.spaceMd);
-  const fui::Rect questionRect{body.x, body.y, body.width, layout.questionHeight};
-  const fui::Rect answerRect{body.x, static_cast<int16_t>(questionRect.bottom() + layout.gap), body.width,
-                             layout.answerHeight};
-  const auto drawCardText = [&](const fui::Rect rect, const char* text, const bool topAligned) {
-    textStyle.maxLines = flashcards::detail::cardTextLines(rect.height, lineHeight);
-    if (textStyle.maxLines == 0 || rect.width <= 0) return;
-    int16_t nextLineY = rect.y;
-    fui::layoutText(screen.target(), rect, text, textStyle, [&](const char* line, fui::Rect lineRect) {
-      if (topAligned) {
-        lineRect.y = nextLineY;
-        nextLineY = static_cast<int16_t>(nextLineY + lineRect.height);
-      }
-      fui::TextStyle lineStyle = textStyle;
-      lineStyle.maxLines = 1;
-      screen.target().text(lineRect, line, lineStyle);
-    });
-  };
-  drawCardText(questionRect, frontText.c_str(), false);
+  const auto measuredQuestion =
+      flashcards::richtext::layoutRichBlocks(frontBlocks, body.width, maxQuestionHeight, metrics);
+  const auto layout = flashcards::detail::cardTextLayout(body.height, preferredGap, metrics.lineHeight,
+                                                         measuredQuestion.totalHeight + questionExtraPad);
+  questionRect = fui::Rect{body.x, body.y, body.width, layout.questionHeight};
+  answerRect =
+      fui::Rect{body.x, static_cast<int16_t>(questionRect.bottom() + layout.gap), body.width, layout.answerHeight};
+  questionLayout =
+      flashcards::richtext::layoutRichBlocks(frontBlocks, questionRect.width, questionRect.height, metrics);
 
   if (answerShown) {
     if (layout.gap > 0 && layout.answerHeight > 0) {
@@ -350,9 +395,11 @@ void FlashcardReviewActivity::buildScreen(UiScreen& screen) {
           fui::Rect{body.x, separatorY, body.width, static_cast<int16_t>(std::max<uint8_t>(theme.headerUnderline, 1))},
           fui::Paint::dither(fui::Color::LightGray));
     }
-    drawCardText(answerRect, backText.c_str(), true);
+    answerLayout = flashcards::richtext::layoutRichBlocks(backBlocks, answerRect.width, answerRect.height, metrics);
+  } else {
+    answerLayout = flashcards::richtext::LayoutResult{};
   }
-  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, uiScaleSpec().titleFontId);
+  hasCardLayout = true;
 
   if (!answerShown) {
     screen.frame().hit(body, ACTION_REVEAL, 0, fui::InputTouch);
@@ -403,6 +450,7 @@ void FlashcardReviewActivity::reveal() {
     showError(ErrorKind::Deck, detail);
     return;
   }
+  backBlocks = flashcards::richtext::parseRichBlocks(backText);
   answerShown = true;
   LOG_DBG("FLASH", "Answer ready: source_order=%lu bytes=%u",
           static_cast<unsigned long>(queue.cards[currentCardIndex].sourceOrder),
@@ -538,6 +586,11 @@ bool FlashcardReviewActivity::loadCurrentCard() {
       progressText[0] = '\0';
       frontText.clear();
       backText.clear();
+      frontBlocks.clear();
+      backBlocks.clear();
+      questionLayout = flashcards::richtext::LayoutResult{};
+      answerLayout = flashcards::richtext::LayoutResult{};
+      hasCardLayout = false;
       requestUpdate();
     }
     return true;
@@ -575,7 +628,11 @@ bool FlashcardReviewActivity::loadCard(const int64_t now) {
     showError(ErrorKind::Save, detail);
     return false;
   }
+  frontBlocks = flashcards::richtext::parseRichBlocks(frontText);
   backText.clear();
+  backBlocks.clear();
+  answerLayout = flashcards::richtext::LayoutResult{};
+  hasCardLayout = false;
   answerShown = false;
   const size_t dueRemaining = pendingLearningCards.size() + queue.dueCards.size() - duePosition;
   const size_t newRemaining = queue.newCards.size() - newPosition;
@@ -594,6 +651,11 @@ void FlashcardReviewActivity::showWaiting(const int64_t now) {
   progressText[0] = '\0';
   frontText.clear();
   backText.clear();
+  frontBlocks.clear();
+  backBlocks.clear();
+  questionLayout = flashcards::richtext::LayoutResult{};
+  answerLayout = flashcards::richtext::LayoutResult{};
+  hasCardLayout = false;
   answerShown = false;
   lastDueCheck = millis();
   LOG_DBG("FLASH", "Waiting for learning card: due=%lld minutes=%lu", static_cast<long long>(waitingUntil),
@@ -606,7 +668,100 @@ void FlashcardReviewActivity::showError(const ErrorKind kind, const std::string&
   phase = Phase::Error;
   errorKind = kind;
   progressText[0] = '\0';
+  hasCardLayout = false;
   requestUpdate();
+}
+
+void FlashcardReviewActivity::drawCardContent() {
+  if (!hasCardLayout) return;
+  const int mainFont = cardFontId(activeFontPointSize);
+  const int subFont = scriptFontId(activeFontPointSize);
+
+  flashcards::richtext::Canvas canvas;
+  canvas.drawText = [this, mainFont, subFont](const int x, const int y, const char* text,
+                                              const flashcards::richtext::RunStyle style) {
+    const int fid = style.script == flashcards::richtext::Script::Normal ? mainFont : subFont;
+    drawStyledSpan(fid, x, y, text, style);
+  };
+  canvas.drawCodePill = [this](const int x, const int y, const int w, const int h) {
+    if (w <= 0 || h <= 0) return;
+    renderer.drawRoundedRect(x, y, w, h, 1, 4, true);
+  };
+  canvas.drawCodeBlock = [this](const int x, const int y, const int w, const int h) {
+    if (w <= 0 || h <= 0) return;
+    renderer.drawRoundedRect(x, y, w, h, 1, 6, true);
+    if (h > 6) renderer.fillRect(x, y + 3, 3, h - 6, true);
+  };
+
+  flashcards::richtext::drawRichLayout(questionLayout, questionRect.x, questionRect.y, questionRect.height, false,
+                                       canvas);
+  if (answerShown) {
+    flashcards::richtext::drawRichLayout(answerLayout, answerRect.x, answerRect.y, answerRect.height, true, canvas);
+  }
+}
+
+flashcards::richtext::Metrics FlashcardReviewActivity::makeCardMetrics(const uint8_t pointSize) const {
+  const int mainFont = cardFontId(pointSize);
+  const int subFont = scriptFontId(pointSize);
+  flashcards::richtext::Metrics m;
+  m.lineHeight = renderer.getLineHeight(mainFont);
+  m.scriptLineHeight = renderer.getLineHeight(subFont);
+  m.codePadX = 4;
+  m.codeBlockPadX = 10;
+  m.codeBlockPadY = 4;
+  m.paragraphGap = std::max(2, m.lineHeight / 5);
+  m.measureText = [this, mainFont, subFont](const std::string_view text, const flashcards::richtext::RunStyle style) {
+    const int fid = style.script == flashcards::richtext::Script::Normal ? mainFont : subFont;
+    return measureStyledSpan(fid, text, style);
+  };
+  return m;
+}
+
+int FlashcardReviewActivity::measureStyledSpan(const int fontId, const std::string_view text,
+                                               const flashcards::richtext::RunStyle style) const {
+  if (text.empty()) return 0;
+  const std::string owned(text);
+  const EpdFontFamily::Style desired = toEpdStyle(style);
+  if (desired == EpdFontFamily::REGULAR) {
+    return renderer.getTextWidth(fontId, owned.c_str(), EpdFontFamily::REGULAR);
+  }
+  const auto& fontMap = renderer.getFontMap();
+  const auto it = fontMap.find(fontId);
+  if (it == fontMap.end()) {
+    return renderer.getTextWidth(fontId, owned.c_str(), desired);
+  }
+  int totalWidth = 0;
+  std::string segBuf;
+  forEachStyleSegment(it->second, desired, std::string_view(owned),
+                      [&](const std::string_view seg, const EpdFontFamily::Style styleToUse) {
+                        segBuf.assign(seg.data(), seg.size());
+                        totalWidth += renderer.getTextWidth(fontId, segBuf.c_str(), styleToUse);
+                      });
+  return totalWidth;
+}
+
+void FlashcardReviewActivity::drawStyledSpan(const int fontId, const int x, const int y, const char* text,
+                                             const flashcards::richtext::RunStyle style) const {
+  if (text == nullptr || *text == '\0') return;
+  const EpdFontFamily::Style desired = toEpdStyle(style);
+  if (desired == EpdFontFamily::REGULAR) {
+    renderer.drawText(fontId, x, y, text, true, EpdFontFamily::REGULAR);
+    return;
+  }
+  const auto& fontMap = renderer.getFontMap();
+  const auto it = fontMap.find(fontId);
+  if (it == fontMap.end()) {
+    renderer.drawText(fontId, x, y, text, true, desired);
+    return;
+  }
+  int cursorX = x;
+  std::string segBuf;
+  forEachStyleSegment(it->second, desired, std::string_view(text),
+                      [&](const std::string_view seg, const EpdFontFamily::Style styleToUse) {
+                        segBuf.assign(seg.data(), seg.size());
+                        renderer.drawText(fontId, cursorX, y, segBuf.c_str(), true, styleToUse);
+                        cursorX += renderer.getTextWidth(fontId, segBuf.c_str(), styleToUse);
+                      });
 }
 
 std::vector<uint16_t>& FlashcardReviewActivity::currentPhaseQueue() {

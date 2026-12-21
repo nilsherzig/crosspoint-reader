@@ -8,13 +8,20 @@ READER_FONT_STYLES=("Regular" "Italic" "Bold" "BoldItalic")
 NOTOSANS_FONT_SIZES=(12 14 16 18)
 
 # Greek and math symbols for flashcard text, which always renders in Noto Sans
-# Regular. Noto Sans supplies Greek; Noto Sans Math fills the arrow, operator
-# and letterlike blocks Noto Sans lacks. Limited to Regular for flash budget.
+# Regular (or falls back to it for math/Greek in styled spans). Noto Sans
+# supplies Greek and modifier super-/subscripts; Noto Sans Math fills the arrow,
+# operator and letterlike blocks Noto Sans lacks. Limited to Regular for flash
+# budget.
 MATH_INTERVALS=(
+  --additional-intervals 0x02B0,0x02B8  # modifier superscripts (ʰ ʲ ʳ ʷ ʸ)
+  --additional-intervals 0x02E0,0x02E4  # modifier superscripts (ˡ ˢ ˣ)
   --additional-intervals 0x0370,0x03FF  # Greek and Coptic
+  --additional-intervals 0x1D2C,0x1D6A  # modifier super-/subscripts (ᴬ–ᵂ ᵃ–ᵛ ᵢ ᵣ ᵤ ᵥ ᵦ–ᵪ)
+  --additional-intervals 0x1D9C,0x1DBF  # modifier superscripts (ᶜ ᶠ ᶻ ᶿ)
   --additional-intervals 0x2100,0x214F  # Letterlike symbols (ℕ ℝ ℤ ℓ ℏ ℵ)
   --additional-intervals 0x2308,0x230B  # ceiling and floor brackets
   --additional-intervals 0x27E8,0x27E9  # mathematical angle brackets
+  --additional-intervals 0x2C7C,0x2C7D  # subscript j (ⱼ) and superscript V (ⱽ)
 )
 
 for size in ${NOTOSANS_FONT_SIZES[@]}; do

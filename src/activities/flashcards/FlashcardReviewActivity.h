@@ -4,6 +4,7 @@
 
 #if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO
 
+#include <FlashcardRichText.h>
 #include <FlashcardStore.h>
 
 #include <cstddef>
@@ -56,6 +57,11 @@ class FlashcardReviewActivity final : public Activity, private UiAppHost {
   const char* phaseName() const;
   const char* errorText() const;
 
+  void drawCardContent();
+  flashcards::richtext::Metrics makeCardMetrics(uint8_t pointSize) const;
+  int measureStyledSpan(int fontId, std::string_view text, flashcards::richtext::RunStyle style) const;
+  void drawStyledSpan(int fontId, int x, int y, const char* text, flashcards::richtext::RunStyle style) const;
+
   flashcards::DeckSummary deck;
   flashcards::Config config;
   flashcards::StudyQueue queue;
@@ -87,6 +93,14 @@ class FlashcardReviewActivity final : public Activity, private UiAppHost {
   uint32_t undoIndicatorUntil = 0;
   std::string frontText;
   std::string backText;
+  std::vector<flashcards::richtext::Block> frontBlocks;
+  std::vector<flashcards::richtext::Block> backBlocks;
+  flashcards::richtext::LayoutResult questionLayout;
+  flashcards::richtext::LayoutResult answerLayout;
+  freeink::ui::Rect questionRect{};
+  freeink::ui::Rect answerRect{};
+  uint8_t activeFontPointSize = 12;
+  bool hasCardLayout = false;
   char progressText[32]{};
   char waitingText[64]{};
 };

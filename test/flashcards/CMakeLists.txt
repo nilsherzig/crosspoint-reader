@@ -2,6 +2,7 @@ add_executable(flashcards_tests
   CardSchedulerBehaviorTests.cpp
   FlashcardsTests.cpp
   FlashcardBackupCounterTests.cpp
+  FlashcardRichTextTests.cpp
   FlashcardTextLayoutTests.cpp
   ReviewCountTests.cpp
   ReviewForecastTests.cpp
@@ -10,6 +11,7 @@ add_executable(flashcards_tests
   ${REPO_ROOT}/lib/Flashcards/CardScheduler.cpp
   ${REPO_ROOT}/lib/Flashcards/CsvReader.cpp
   ${REPO_ROOT}/lib/Flashcards/FlashcardConfigParser.cpp
+  ${REPO_ROOT}/lib/Flashcards/FlashcardRichText.cpp
   ${REPO_ROOT}/lib/Flashcards/FsrsScheduler.cpp
   ${REPO_ROOT}/lib/Flashcards/SchedulingFuzzer.cpp
   ${REPO_ROOT}/lib/Flashcards/StudyQueueBuilder.cpp
