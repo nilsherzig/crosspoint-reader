@@ -14,7 +14,7 @@
 #include <utility>
 
 #include "FlashcardBackupActivity.h"
-#include "FlashcardNumberEntry.h"
+#include "FlashcardNumberPadActivity.h"
 #include "FlashcardReviewActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/UITheme.h"
@@ -146,16 +146,16 @@ void FlashcardDeckListActivity::activateIndex(const int index) {
   if (deck.valid() && deck.countsAvailable && deck.dueCount == 0 && deck.newCount == 0 && deck.unseenCount > 0) {
     const uint32_t initial =
         std::min<uint32_t>(deck.unseenCount, config.newCardsPerDay > 0 ? config.newCardsPerDay : 10);
-    const uint32_t maxValue = deck.unseenCount;
-    auto entry = makeFlashcardNumberEntry(renderer, mappedInput, StrId::STR_FLASHCARD_LEARN_MORE, initial, 1, maxValue);
-    if (!entry) {
-      LOG_ERR("FLASH", "OOM: additional-new-card entry");
+    auto pad =
+        makeUniqueNoThrow<FlashcardNumberPadActivity>(renderer, mappedInput, StrId::STR_FLASHCARD_LEARN_MORE, initial,
+                                                      1, deck.unseenCount, StrId::STR_FLASHCARD_CARD_COUNT);
+    if (!pad) {
+      LOG_ERR("FLASH", "OOM: additional-new-card pad");
       return;
     }
-    startActivityForResult(std::move(entry), [this, index, maxValue](const ActivityResult& result) {
-      uint32_t value = 0;
-      if (flashcardNumberEntryValue(result, 1, maxValue, value)) {
-        openReview(index, static_cast<uint16_t>(value));
+    startActivityForResult(std::move(pad), [this, index](const ActivityResult& result) {
+      if (!result.isCancelled) {
+        openReview(index, static_cast<uint16_t>(std::get<IntervalResult>(result.data).value));
       } else {
         preparedQueue = flashcards::StudyQueue{};
         hasPreparedQueue = false;

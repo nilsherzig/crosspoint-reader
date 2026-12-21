@@ -10,7 +10,7 @@
 #include <cstdio>
 
 #include "FlashcardBackupActivity.h"
-#include "FlashcardNumberEntry.h"
+#include "FlashcardNumberPadActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 
@@ -90,17 +90,17 @@ void FlashcardBackupSettingsActivity::activateIndex(const int index) {
       }
     }
   } else if (index == 1) {
-    auto entry = makeFlashcardNumberEntry(renderer, mappedInput, StrId::STR_FLASHCARD_BACKUP_INTERVAL,
-                                          config.backupReviewInterval, 1, 1000000);
-    if (!entry) {
-      LOG_ERR("FLASHBK", "OOM: backup interval entry");
+    auto pad = makeUniqueNoThrow<FlashcardNumberPadActivity>(
+        renderer, mappedInput, StrId::STR_FLASHCARD_BACKUP_INTERVAL, config.backupReviewInterval, 1, 1000000,
+        StrId::STR_FLASHCARD_CARD_COUNT);
+    if (!pad) {
+      LOG_ERR("FLASHBK", "OOM: backup interval pad");
       return;
     }
-    startActivityForResult(std::move(entry), [this](const ActivityResult& result) {
-      uint32_t value = 0;
-      if (flashcardNumberEntryValue(result, 1, 1000000, value)) {
+    startActivityForResult(std::move(pad), [this](const ActivityResult& result) {
+      if (!result.isCancelled) {
         flashcards::Config updated = config;
-        updated.backupReviewInterval = value;
+        updated.backupReviewInterval = std::get<IntervalResult>(result.data).value;
         save(updated);
       }
     });

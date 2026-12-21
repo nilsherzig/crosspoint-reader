@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "FlashcardNumberEntry.h"
+#include "FlashcardNumberPadActivity.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 
@@ -118,17 +118,17 @@ void FlashcardStepsActivity::editStep(const int index) {
   const auto minValue = static_cast<uint32_t>(lower);
   const auto maxValue = static_cast<uint32_t>(upper);
 
-  auto entry = makeFlashcardNumberEntry(renderer, mappedInput, StrId::STR_FLASHCARD_STEP_VALUE, steps.minutes[index],
-                                        minValue, maxValue);
-  if (!entry) {
-    LOG_ERR("FLASH", "OOM: flashcard step entry");
+  auto pad = makeUniqueNoThrow<FlashcardNumberPadActivity>(renderer, mappedInput, StrId::STR_FLASHCARD_STEP_VALUE,
+                                                           steps.minutes[index], minValue, maxValue,
+                                                           StrId::STR_FLASHCARD_MINUTES_FORMAT);
+  if (!pad) {
+    LOG_ERR("FLASH", "OOM: flashcard step pad");
     return;
   }
-  startActivityForResult(std::move(entry), [this, index, minValue, maxValue](const ActivityResult& result) {
-    uint32_t value = 0;
-    if (flashcardNumberEntryValue(result, minValue, maxValue, value)) {
+  startActivityForResult(std::move(pad), [this, index](const ActivityResult& result) {
+    if (!result.isCancelled) {
       const uint16_t oldValue = steps.minutes[index];
-      steps.minutes[index] = static_cast<uint16_t>(value);
+      steps.minutes[index] = static_cast<uint16_t>(std::get<IntervalResult>(result.data).value);
       if (!persistSteps()) steps.minutes[index] = oldValue;
     }
     rebuildRows();

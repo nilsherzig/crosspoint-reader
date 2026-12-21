@@ -4,7 +4,6 @@
 
 #include <Logging.h>
 #include <Memory.h>
-#include <NumberInput.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -12,9 +11,8 @@
 
 #include "FlashcardBackupSettingsActivity.h"
 #include "FlashcardDisplaySettingsActivity.h"
-#include "FlashcardNumberEntry.h"
+#include "FlashcardNumberPadActivity.h"
 #include "FlashcardStepsActivity.h"
-#include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -213,11 +211,13 @@ void FlashcardSettingsActivity::openNumericPicker(const Setting setting) {
   uint32_t minValue = 0;
   uint32_t maxValue = 0;
   StrId titleId = StrId::STR_NONE_OPT;
+  StrId formatId = StrId::STR_NONE_OPT;
   switch (setting) {
     case Setting::NewCardsPerDay:
       initialValue = config.newCardsPerDay;
       maxValue = 1000;
       titleId = StrId::STR_FLASHCARD_NEW_CARDS_PER_DAY;
+      formatId = StrId::STR_FLASHCARD_CARD_COUNT;
       break;
     case Setting::DesiredRetention:
       initialValue =
@@ -225,24 +225,27 @@ void FlashcardSettingsActivity::openNumericPicker(const Setting setting) {
       minValue = 70;
       maxValue = 99;
       titleId = StrId::STR_FLASHCARD_DESIRED_RETENTION;
+      formatId = StrId::STR_FLASHCARD_PERCENT_FORMAT;
       break;
     case Setting::MaximumInterval:
       initialValue = config.maximumIntervalDays;
       minValue = 1;
       maxValue = 365000;
       titleId = StrId::STR_FLASHCARD_MAXIMUM_INTERVAL;
+      formatId = StrId::STR_FLASHCARD_DAYS_FORMAT;
       break;
     default:
       return;
   }
-  auto entry = makeFlashcardNumberEntry(renderer, mappedInput, titleId, initialValue, minValue, maxValue);
-  if (!entry) {
-    LOG_ERR("FLASH", "OOM: flashcard number entry");
+  auto pad = makeUniqueNoThrow<FlashcardNumberPadActivity>(renderer, mappedInput, titleId, initialValue, minValue,
+                                                           maxValue, formatId);
+  if (!pad) {
+    LOG_ERR("FLASH", "OOM: flashcard number pad");
     return;
   }
-  startActivityForResult(std::move(entry), [this, setting, minValue, maxValue](const ActivityResult& result) {
-    uint32_t value = 0;
-    if (flashcardNumberEntryValue(result, minValue, maxValue, value)) {
+  startActivityForResult(std::move(pad), [this, setting](const ActivityResult& result) {
+    if (!result.isCancelled) {
+      const uint32_t value = std::get<IntervalResult>(result.data).value;
       flashcards::Config updated = config;
       switch (setting) {
         case Setting::NewCardsPerDay:
@@ -264,24 +267,18 @@ void FlashcardSettingsActivity::openNumericPicker(const Setting setting) {
 }
 
 void FlashcardSettingsActivity::openLearnAheadEditor() {
-  auto keyboard =
-      makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_FLASHCARD_LEARN_AHEAD_LIMIT),
-                                               std::to_string(config.learnAheadLimitMinutes), 10, InputType::Numeric);
-  if (!keyboard) {
-    LOG_ERR("FLASH", "OOM: flashcard learn-ahead editor");
+  auto pad = makeUniqueNoThrow<FlashcardNumberPadActivity>(
+      renderer, mappedInput, StrId::STR_FLASHCARD_LEARN_AHEAD_LIMIT, config.learnAheadLimitMinutes, 0,
+      std::numeric_limits<uint32_t>::max(), StrId::STR_FLASHCARD_MINUTES_FORMAT);
+  if (!pad) {
+    LOG_ERR("FLASH", "OOM: flashcard learn-ahead pad");
     return;
   }
-  startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
+  startActivityForResult(std::move(pad), [this](const ActivityResult& result) {
     if (!result.isCancelled) {
-      uint32_t value = 0;
-      const auto& text = std::get<KeyboardResult>(result.data).text;
-      if (!flashcards::parseClampedNumber(text, 0, std::numeric_limits<uint32_t>::max(), value)) {
-        LOG_ERR("FLASH", "Invalid learn-ahead limit entered");
-      } else {
-        flashcards::Config updated = config;
-        updated.learnAheadLimitMinutes = value;
-        saveConfig(updated);
-      }
+      flashcards::Config updated = config;
+      updated.learnAheadLimitMinutes = std::get<IntervalResult>(result.data).value;
+      saveConfig(updated);
     }
     requestUpdate();
   });
