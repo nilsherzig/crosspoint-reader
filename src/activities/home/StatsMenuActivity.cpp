@@ -12,6 +12,7 @@
 #include "ReadingStatsActivity.h"
 #include "ReadingStatsUi.h"
 #include "activities/flashcards/FlashcardStatsActivity.h"
+#include "components/icons/flashcards.h"
 #include "components/icons/listIcons.h"
 #include "sync/FlashcardSessionLog.h"
 #include "sync/ReadingSessionLog.h"
@@ -38,7 +39,7 @@ void StatsMenuActivity::onEnter() {
   rows[0].label = tr(STR_STATS_READING);
   rows[0].icon = fui::bitmapFromIcon(icon_book_open_32);
   rows[1].label = tr(STR_FLASHCARDS);
-  rows[1].icon = fui::bitmapFromIcon(icon_layers_32);
+  rows[1].icon = fui::bitmapFromIcon(icon_flashcards_32);
   for (int i = 0; i < ROW_COUNT; ++i) {
     rows[i].actionValue = static_cast<int16_t>(i);
     rows[i].subtitle = summaries[i];
