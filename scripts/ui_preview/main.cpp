@@ -27,6 +27,7 @@
 #include "activities/home/ReadingDayActivity.h"
 #include "activities/home/ReadingStatsActivity.h"
 #include "activities/home/StatsMenuActivity.h"
+#include "activities/settings/TextSettingsActivity.h"
 #undef private
 #undef protected
 
@@ -132,4 +133,5 @@ int main(int argc, char** argv) {
                             "Die Vermessung der Welt");
   shot<ReadingBookActivity>("reading-book-new", nullptr, "a0000000000000000000000000000006", "Momo");
   shot<FlashcardStatsActivity>("flashcards", nullptr);
+  shot<TextSettingsActivity>("text-settings", nullptr, nullptr, TextSettingsActivity::Tab::Style);
 }

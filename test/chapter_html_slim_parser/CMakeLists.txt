@@ -20,6 +20,7 @@ add_executable(ChapterHtmlSlimParserTest
 )
 
 target_include_directories(ChapterHtmlSlimParserTest PRIVATE
+  ${REPO_ROOT}/test/justified_lines/stubs
   ${CMAKE_CURRENT_SOURCE_DIR}/stubs
   ${REPO_ROOT}/src
   ${REPO_ROOT}/lib

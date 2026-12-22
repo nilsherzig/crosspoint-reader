@@ -1325,8 +1325,7 @@ std::vector<size_t> ParsedText::computeOptimalLineBreaks(const GfxRenderer& rend
       auto splits = hangulLineEndBreaks(word);
       const auto hyphenBreaks = Hyphenator::breakOffsets(word, isOversized(i));
       splits.insert(splits.end(), hyphenBreaks.begin(), hyphenBreaks.end());
-      std::sort(splits.begin(), splits.end(),
-                [](const auto& a, const auto& b) { return a.byteOffset < b.byteOffset; });
+      std::sort(splits.begin(), splits.end(), [](const auto& a, const auto& b) { return a.byteOffset < b.byteOffset; });
       for (const auto& split : splits) {
         const size_t offset = split.byteOffset;
         if (offset == 0 || offset >= word.size() || offset > UINT8_MAX) continue;
@@ -1334,9 +1333,9 @@ std::vector<size_t> ParsedText::computeOptimalLineBreaks(const GfxRenderer& rend
         if (breaker.freeSlots() <= words.size() - i) break;
         const std::string_view text = word;
         LineBreaker::Position lineEnd = pen;
-        lineEnd.x += measureFocusWordWidth(renderer, font, text.substr(0, offset), style,
-                                           focusBoundaryBefore(focus, offset), blockStyle.characterSpacing,
-                                           wordSpacingPercent, split.requiresInsertedHyphen);
+        lineEnd.x +=
+            measureFocusWordWidth(renderer, font, text.substr(0, offset), style, focusBoundaryBefore(focus, offset),
+                                  blockStyle.characterSpacing, wordSpacingPercent, split.requiresInsertedHyphen);
         LineBreaker::Position lineStart = pen;
         lineStart.x += wordWidths[i] - measureFocusWordWidth(renderer, font, text.substr(offset), style,
                                                              focusBoundaryAfter(focus, offset),
@@ -1361,10 +1360,10 @@ std::vector<size_t> ParsedText::computeOptimalLineBreaks(const GfxRenderer& rend
     if (chosen.offset != 0) {
       // A word split before continues as its remainder.
       const size_t offset = chosen.offset - (chosen.word == splitWord ? splitOffset : 0);
-      const int width = measureFocusWordWidth(renderer, wordFontId(index, fontId), wordAt(index).substr(0, offset),
-                                              getWordStyleAt(index),
-                                              focusBoundaryBefore(wordFocusBoundary[index], offset),
-                                              blockStyle.characterSpacing, wordSpacingPercent, chosen.hyphen);
+      const int width =
+          measureFocusWordWidth(renderer, wordFontId(index, fontId), wordAt(index).substr(0, offset),
+                                getWordStyleAt(index), focusBoundaryBefore(wordFocusBoundary[index], offset),
+                                blockStyle.characterSpacing, wordSpacingPercent, chosen.hyphen);
       if (!splitWordAt(index, offset, chosen.hyphen, width, renderer, fontId, wordWidths)) {
         lineBreakIndices.resize(line);
         break;
@@ -1721,7 +1720,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
   const int spareSpace = effectivePageWidth - extraStartOffset - extraEndOffset - lineWordWidthSum - totalNaturalGaps;
   const bool justifyLine = effectiveAlignment == CssTextAlign::Justify && !isLastLine;
   // Only lines chosen by computeOptimalLineBreaks() may be wider than the page.
-  const int shrinkLimit = optimalLineBreaks && spaceCount == actualGapCount ? JustifiedLines::maxShrink(spacesWidth) : 0;
+  const int shrinkLimit =
+      optimalLineBreaks && spaceCount == actualGapCount ? JustifiedLines::maxShrink(spacesWidth) : 0;
   using JustifiedLines::GapJustifier;
   GapJustifier justifier = justifyLine ? GapJustifier(spareSpace, actualGapCount, shrinkLimit) : GapJustifier();
 

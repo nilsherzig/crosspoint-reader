@@ -1,7 +1,7 @@
 #pragma once
 #include <HalGPIO.h>
 struct MappedInputManager {
-  enum class Button { Back, Confirm, Left, Right, Up, Down, Power, PageBack, PageForward };
+  enum class Button { Back, Confirm, Left, Right, Up, Down, Power, PageBack, PageForward, NavNext, NavPrevious };
   enum class SwipeDir { None, Left, Right, Up, Down };
   struct Labels {
     const char *btn1, *btn2, *btn3, *btn4;

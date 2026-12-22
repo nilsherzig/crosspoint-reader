@@ -1,5 +1,7 @@
 #pragma once
 #include <cstdint>
+
+#include "fontIds.h"
 struct CrossPointSettings {
   enum STATUS_BAR_PROGRESS_BAR {
     BOOK_PROGRESS = 0,
@@ -28,6 +30,10 @@ struct CrossPointSettings {
   };
   enum HIDE_BATTERY_PERCENTAGE { HIDE_NEVER = 0, HIDE_READER = 1, HIDE_ALWAYS = 2, HIDE_BATTERY_PERCENTAGE_COUNT };
   enum UI_THEME { CLASSIC = 0, LYRA = 1, LYRA_3_COVERS = 2, ROUNDEDRAFF = 3, COVER_GRID = 4 };
+  enum FONT_FAMILY { NOTOSANS = 0, FONT_FAMILY_COUNT };
+  static constexpr uint8_t BUILTIN_FONT_COUNT = FONT_FAMILY_COUNT;
+  enum LINE_COMPRESSION { LINE_SPACING_120 = 2, LINE_COMPRESSION_COUNT = 7 };
+  enum PARAGRAPH_ALIGNMENT { JUSTIFIED = 0, BOOK_STYLE = 4 };
   struct StatusBarSpec {
     bool showChapterPageCount = false;
     bool showBookProgressPercent = false;
@@ -53,6 +59,18 @@ struct CrossPointSettings {
   uint8_t uiTheme = LYRA;
   uint8_t hideBatteryPercentage = HIDE_NEVER;
   uint8_t clockShowInHeader = 1, clockFormat = 0;
+  // Reader text settings, with the defaults of the firmware.
+  static constexpr uint8_t SCREEN_MARGIN_MIN = 5, SCREEN_MARGIN_MAX = 40, SCREEN_MARGIN_STEP = 5;
+  static constexpr uint8_t WORD_SPACING_MIN = 50, WORD_SPACING_MAX = 200, WORD_SPACING_STEP = 25;
+  char sdFontFamilyName[64] = "";
+  uint8_t fontFamily = NOTOSANS, fontPointSize = 14, lineSpacing = LINE_SPACING_120, paragraphAlignment = JUSTIFIED;
+  uint8_t extraParagraphSpacing = 1, paragraphIndentSpaces = 2, wordSpacing = 100, characterSpacing = 2;
+  uint8_t screenMargin = SCREEN_MARGIN_MIN, textAntiAliasing = 1, embeddedStyle = 1, publisherFonts = 1;
+  uint8_t focusReadingEnabled = 0, hyphenationEnabled = 0, optimalLineBreaks = 1;
+  int8_t getCharacterSpacing() const { return static_cast<int8_t>(characterSpacing - 2); }
+  float getReaderLineCompression() const { return 1.2f; }
+  int getReaderFontId() const { return NOTOSANS_14_FONT_ID; }
+  static void saveToFile() {}
   StatusBarSpec statusBarSpec() const { return {}; }
   static CrossPointSettings& getInstance() {
     static CrossPointSettings s;

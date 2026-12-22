@@ -20,6 +20,8 @@ struct HalFile {
   bool seekCur(size_t) { return false; }
   int read(void*, size_t) { return 0; }
   int read() { return -1; }
+  size_t write(const void*, size_t) { return 0; }
+  int available() const { return 0; }
   size_t fileSize() const { return 0; }
   size_t size() const { return 0; }
   size_t position() const { return 0; }

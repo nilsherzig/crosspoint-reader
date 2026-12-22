@@ -4,6 +4,7 @@
 #include <HalGPIO.h>
 #include <HalMemory.h>
 #include <HalPowerManager.h>
+#include <SdCardFontRegistry.h>
 
 #include <cstdlib>
 
@@ -22,6 +23,9 @@ HalMemory::PsramBuffer HalMemory::allocatePsram(size_t size) {
 HalMemory::HeapStats HalMemory::getDefaultHeap() { return {1 << 23, 1 << 23, 1 << 23, 1 << 23}; }
 HalMemory::HeapStats HalMemory::getInternalHeap() { return getDefaultHeap(); }
 HalMemory::HeapStats HalMemory::getPsramHeap() { return getDefaultHeap(); }
+// No SD card fonts are installed.
+const SdCardFontFamilyInfo* SdCardFontRegistry::findFamily(std::string_view) const { return nullptr; }
+std::vector<uint8_t> SdCardFontFamilyInfo::availableSizes() const { return {}; }
 
 extern "C" {
 void* fiFontMalloc(size_t size) { return malloc(size); }

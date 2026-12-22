@@ -15,5 +15,6 @@ struct MemoryManager {
   }
   size_t freeBytes() const { return 0; }
   int registerSink(const CacheSink&) { return 0; }
+  bool ensureFree(size_t) { return true; }
 };
 }  // namespace freeink

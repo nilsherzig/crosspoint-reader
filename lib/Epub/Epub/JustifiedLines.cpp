@@ -69,8 +69,9 @@ bool LineBreaker::begin(const size_t requested) {
 void LineBreaker::add(const Position& lineEnd, const Position& lineStart, const size_t word, const size_t offset,
                       const bool hyphen) {
   if (count == capacity) return;
-  new (breaks() + count) Break{lineEnd, lineStart, count == 0 ? 0 : UNREACHED,    static_cast<uint16_t>(word),
-                               0,       static_cast<uint8_t>(offset), hyphen};
+  new (breaks() + count) Break{
+      lineEnd, lineStart, count == 0 ? 0 : UNREACHED, static_cast<uint16_t>(word), 0, static_cast<uint8_t>(offset),
+      hyphen};
   ++count;
 }
 
