@@ -54,8 +54,8 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
   // The tiles this board shows, in order. Returns their number.
   int listTiles(uint8_t (&ids)[kTileCount]) const;
   // An icon beside the percentage, or "Off".
-  static void drawValueTile(UiScreen& screen, freeink::ui::Rect tile, freeink::ui::BitmapRef icon, uint8_t percent,
-                            bool on);
+  static void drawValueTile(UiScreen& screen, freeink::ui::Rect tile, const freeink::ui::BitmapRef& icon,
+                            uint8_t percent, bool on);
   void readLight();
   void openKeypad(StrId title, uint8_t value, void (FrontlightPanelActivity::*apply)(int));
   int computePanelBottom() const;

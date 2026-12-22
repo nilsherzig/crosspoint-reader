@@ -295,7 +295,7 @@ void FrontlightPanelActivity::panelScreen(UiScreen& screen, void* user) {
   static_cast<FrontlightPanelActivity*>(user)->buildPanelScreen(screen);
 }
 
-void FrontlightPanelActivity::drawValueTile(UiScreen& screen, const fui::Rect tile, const fui::BitmapRef icon,
+void FrontlightPanelActivity::drawValueTile(UiScreen& screen, const fui::Rect tile, const fui::BitmapRef& icon,
                                             const uint8_t percent, const bool on) {
   const auto& theme = screen.theme();
   auto& target = screen.target();
