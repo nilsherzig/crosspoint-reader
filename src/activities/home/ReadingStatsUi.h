@@ -52,7 +52,7 @@ freeink::ui::TextStyle figureStyle();
 // Book progress as a disc that fills clockwise, for a list row's icon.
 struct ProgressDisc {
   static constexpr int SIZE = 32;
-  uint8_t bits[SIZE * SIZE / 8];
+  uint8_t bits[SIZE * SIZE / 8] = {};
   // Redraws bits; the reference stays valid until the next call.
   freeink::ui::BitmapRef draw(uint16_t progressBp);
 };
