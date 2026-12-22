@@ -24,6 +24,7 @@
 
 #include "BookKey.h"
 #include "CrossPointSettings.h"
+#include "CrossPointState.h"
 #include "LcpPassphraseStore.h"
 #include "MappedInputManager.h"
 #include "OpdsTokenStore.h"
@@ -379,6 +380,9 @@ void OpdsBookBrowserActivity::offerToOpen(std::string path) {
       startBrowse();
       return;
     }
+    APP_STATE.openEpubPath = path;
+    APP_STATE.saveToFile();
+    openBookOnExit = true;
     activityManager.goToReader(path);
   });
 }

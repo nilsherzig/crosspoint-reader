@@ -36,6 +36,9 @@ class CatalogActivity : public UiListActivity {
   std::string errorMessage, statusMessage;
   size_t downloadProgress = 0, downloadTotal = 0;
   bool cancelDownload = false;
+  // The restart in onExit() drops a pending reader, so it must resume into
+  // APP_STATE.openEpubPath instead of Home. Set both before goToReader().
+  bool openBookOnExit = false;
   // Error status the server sent to the last downloadFile() GET; 0 when it
   // sent none (success, no answer, or a local failure). Read it right after the call.
   int lastDownloadStatus = 0;
