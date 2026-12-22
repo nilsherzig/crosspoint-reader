@@ -101,6 +101,7 @@ class ParsedText {
   bool hyphenationEnabled;
   bool focusReadingEnabled;
   bool isNaturalAlign;
+  bool optimalLineBreaks = false;
   bool hasRtlWord;
   bool hasComplexWord = false;
   bool droppedWords = false;
@@ -137,6 +138,11 @@ class ParsedText {
   std::vector<size_t> computeHyphenatedLineBreaks(const GfxRenderer& renderer, int fontId, int pageWidth,
                                                   std::vector<uint16_t>& wordWidths, std::vector<bool>& continuesVec,
                                                   std::vector<bool>& noSpaceBeforeVec, size_t maxLines);
+  std::vector<size_t> computeOptimalLineBreaks(const GfxRenderer& renderer, int fontId, int pageWidth,
+                                               std::vector<uint16_t>& wordWidths);
+  // Splits a word at a legal break point into a prefix of the given width and its remainder.
+  bool splitWordAt(size_t wordIndex, size_t offset, bool needsHyphen, int prefixWidth, const GfxRenderer& renderer,
+                   int fontId, std::vector<uint16_t>& wordWidths);
   bool hyphenateWordAtIndex(size_t wordIndex, int availableWidth, const GfxRenderer& renderer, int fontId,
                             std::vector<uint16_t>& wordWidths, bool allowFallbackBreaks);
   void extractLine(size_t breakIndex, int pageWidth, const std::vector<uint16_t>& wordWidths,
@@ -178,6 +184,8 @@ class ParsedText {
   void resetFirstLineIndent() { firstLineConsumed = paragraphStartEmitted = false; }
   void setBlockStyle(const BlockStyle& blockStyle) { this->blockStyle = blockStyle; }
   void setHyphenationEnabled(const bool enabled) { hyphenationEnabled = enabled; }
+  // Justified text: choose the breaks of the whole paragraph together instead of line by line.
+  void setOptimalLineBreaks(const bool enabled) { optimalLineBreaks = enabled; }
   bool isHyphenationEnabled() const { return hyphenationEnabled; }
   BlockStyle& getBlockStyle() { return blockStyle; }
   size_t size() const { return words.size(); }

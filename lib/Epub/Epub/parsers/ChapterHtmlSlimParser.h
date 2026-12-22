@@ -64,6 +64,7 @@ class ChapterHtmlSlimParser {
   uint16_t viewportWidth;
   uint16_t viewportHeight;
   bool hyphenationEnabled;
+  bool optimalLineBreaks = false;
   bool focusReadingEnabled;
   const CssParser* cssParser;
   bool embeddedStyle;
@@ -348,6 +349,7 @@ class ChapterHtmlSlimParser {
   }
   void setParagraphIndentSpaces(const uint8_t spaces) { paragraphIndentSpaces = spaces; }
   void setPublisherFonts(const PublisherFonts mode) { publisherFonts = mode; }
+  void setOptimalLineBreaks(const bool enabled) { optimalLineBreaks = enabled; }
 
   // One-shot parse: builds every page before returning (begin + step* + finish).
   bool parseAndBuildPages();

@@ -91,6 +91,13 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+### Version 81
+
+The header gains an `optimalLineBreaks` bool after `publisherFonts`. When set, justified
+paragraphs choose all their line breaks together, and a line's word spaces may shrink by up
+to a third. Justified lines now always end exactly at the margin, so cached word positions
+changed even when it is off.
+
 ### Version 79
 
 Binary layout unchanged from Version 77. Invalidates cached line breaks where closing punctuation followed an explicit hyphen or em dash so those sections re-paginate with the punctuation kept attached.
@@ -668,6 +675,8 @@ struct SectionBin {
     bool focusReadingEnabled;
     s8 characterSpacing;
     u8 wordSpacingPercent;
+    u8 publisherFonts;
+    bool optimalLineBreaks;
 
     u16 pageCount;
     u32 pageLutOffset;

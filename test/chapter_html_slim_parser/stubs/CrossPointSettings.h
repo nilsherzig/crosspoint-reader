@@ -6,6 +6,7 @@ struct DictionarySettingsStub {
   bool extraParagraphSpacing = false;
   uint8_t paragraphAlignment = 0;
   bool hyphenationEnabled = false;
+  bool optimalLineBreaks = false;
   bool focusReadingEnabled = false;
   uint8_t wordSpacing = 100;
   uint8_t paragraphIndentSpaces = 0;

@@ -307,6 +307,8 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
 
 - **Hyphenation**: Whether to hyphenate text in Reading Mode; options are "ON" or "OFF". Korean text wraps only at spaces when "OFF"; when "ON", a Korean word may also wrap at the end of a line between syllables or where it meets digits, Latin letters, or brackets (no hyphen is drawn).
 
+- **Even Word Spacing**: Choose the line breaks of a justified paragraph together instead of line by line, so that the gaps between words stay similar; options are "ON" (default) or "OFF". With **Hyphenation** on, it splits a word only where the line would otherwise have very wide gaps, so far fewer lines end in a hyphen. Changing it lays out the book again, so page numbers can move.
+
 - **Reading Orientation**: Set the screen orientation for reading EPUB files:
   
   - "Portrait" (default) - Standard portrait orientation

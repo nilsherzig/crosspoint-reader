@@ -1033,6 +1033,8 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, cons
   if (!currentTextBlock) {
     LOG_ERR("EHP", "OOM: ParsedText");
     layoutOom = true;  // parseStep() turns this into ParseStatus::Error
+  } else {
+    currentTextBlock->setOptimalLineBreaks(optimalLineBreaks);
   }
   wordsExtractedInBlock = 0;
   listItemBulletOnly = false;
@@ -1827,6 +1829,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       self->depth += 1;
       return;
     }
+    self->currentTextBlock->setOptimalLineBreaks(self->optimalLineBreaks);
     for (const CssBorderSide* side :
          {&cssStyle.borderTop, &cssStyle.borderRight, &cssStyle.borderBottom, &cssStyle.borderLeft}) {
       if (!self->tableBorder.visible() && side->visible()) self->tableBorder = *side;
@@ -2582,6 +2585,7 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
       LOG_ERR("EHP", "OOM: text block for character data");
       return;
     }
+    self->currentTextBlock->setOptimalLineBreaks(self->optimalLineBreaks);
     self->wordsExtractedInBlock = 0;
     self->capitalizePending = true;
   }
@@ -2989,6 +2993,8 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
                                                            flowStyle, self->paragraphIndentSpaces);
     if (!self->currentTextBlock) {
       LOG_ERR("EHP", "OOM: text block after table");
+    } else {
+      self->currentTextBlock->setOptimalLineBreaks(self->optimalLineBreaks);
     }
     self->wordsExtractedInBlock = 0;
     self->capitalizePending = true;
