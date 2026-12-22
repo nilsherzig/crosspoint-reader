@@ -56,6 +56,19 @@ struct CrossPointSettings {
              (showsClock() && clockAvailable);
     }
   };
+  enum ORIENTATION { PORTRAIT = 0, LANDSCAPE_CW = 1, INVERTED = 2, LANDSCAPE_CCW = 3, ORIENTATION_COUNT };
+  enum TOUCH_READER_CONTROLS { TOUCH_READER_OFF = 0, TOUCH_READER_ON = 1, TOUCH_READER_CONTROLS_COUNT };
+  enum SLIDE_SWITCH_ACTION : uint8_t {
+    SLIDE_SWITCH_FRONTLIGHT = 0,
+    SLIDE_SWITCH_NIGHT_MODE = 1,
+    SLIDE_SWITCH_TOUCH_CONTROLS = 2,
+  };
+  struct {
+    uint8_t enabled = 0;
+  } ble;
+  uint8_t orientation = PORTRAIT, screenInverted = 0, touchReaderControls = TOUCH_READER_ON;
+  uint8_t frontlightBrightness = 45, frontlightWarmth = 60, frontlightOn = 1;
+  uint8_t slideSwitchAction = SLIDE_SWITCH_FRONTLIGHT;
   uint8_t uiTheme = LYRA;
   uint8_t hideBatteryPercentage = HIDE_NEVER;
   uint8_t clockShowInHeader = 1, clockFormat = 0;

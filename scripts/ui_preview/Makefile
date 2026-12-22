@@ -31,7 +31,8 @@ APP_SRCS := $(addprefix $(R)/src/, \
   activities/home/StatsMenuActivity.cpp activities/home/ReadingStatsUi.cpp \
   activities/home/ReadingStatsActivity.cpp activities/home/ReadingDayActivity.cpp \
   activities/home/ReadingBooksActivity.cpp activities/home/ReadingBookActivity.cpp \
-  activities/flashcards/FlashcardStatsActivity.cpp \
+  activities/flashcards/FlashcardStatsActivity.cpp activities/util/FrontlightPanelActivity.cpp \
+  activities/reader/EpubReaderPercentSelectionActivity.cpp \
   sync/ReadingStats.cpp sync/ReadingCalendar.cpp)
 
 HOST_SRCS := $(addprefix $(D),main.cpp host.cpp sample_data.cpp)

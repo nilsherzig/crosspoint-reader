@@ -1,5 +1,7 @@
 #pragma once
 
+#include <I18n.h>
+
 #include "MappedInputManager.h"
 #include "activities/Activity.h"
 #include "components/UiAppHost.h"
@@ -7,9 +9,9 @@
 
 class EpubReaderPercentSelectionActivity final : public Activity, private UiAppHost {
  public:
-  // Whole-percent selector for jumping within a book.
+  // Whole-percent selector for jumping within a book; the control center uses it for its light values.
   explicit EpubReaderPercentSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                              int initialPercent);
+                                              int initialPercent, StrId title = StrId::STR_GO_TO_PERCENT);
 
   void onEnter() override;
   void onExit() override;
@@ -26,6 +28,7 @@ class EpubReaderPercentSelectionActivity final : public Activity, private UiAppH
   void cancel();
   void confirm();
 
+  StrId title;
   // Current percent value (0-100) shown on the slider.
   int percent = 0;
 

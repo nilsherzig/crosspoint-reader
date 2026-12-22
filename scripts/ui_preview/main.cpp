@@ -3,6 +3,7 @@
 #include <FontCacheManager.h>
 #include <FontDecompressor.h>
 #include <GfxRenderer.h>
+#include <HalFrontlight.h>
 #include <HalGPIO.h>
 #include <I18n.h>
 
@@ -27,7 +28,9 @@
 #include "activities/home/ReadingDayActivity.h"
 #include "activities/home/ReadingStatsActivity.h"
 #include "activities/home/StatsMenuActivity.h"
+#include "activities/reader/EpubReaderPercentSelectionActivity.h"
 #include "activities/settings/TextSettingsActivity.h"
+#include "activities/util/FrontlightPanelActivity.h"
 #undef private
 #undef protected
 
@@ -91,6 +94,29 @@ void saveFrame(const std::string& path) {
   fclose(file);
 }
 
+// Made-up text for screens that cover only part of the page.
+void drawBookPage() {
+  static const char* const text =
+      "Am Abend saß sie wieder am Fenster und las. Draußen wurde es langsam dunkel, und die Lampen der kleinen "
+      "Straße gingen eine nach der anderen an. Sie hörte die Schritte der Nachbarn, das Klappern eines Fahrrads und "
+      "weit entfernt einen Zug. Das Buch lag schwer in ihrer Hand, und doch wollte sie es nicht weglegen, denn das "
+      "Kapitel war beinahe zu Ende. Nur noch ein paar Seiten, dachte sie, dann mache ich das Licht aus. Aber sie "
+      "wusste, dass es so nicht kommen würde. Es kam nie so. Auf das eine Kapitel folgte immer das nächste, und "
+      "irgendwann war es still im Haus, so still, dass sie nur noch das leise Umblättern hörte. Am Morgen lag das "
+      "Buch dann aufgeschlagen neben ihr.";
+  renderer.clearScreen();
+  const int width = renderer.getScreenWidth() - 48;
+  const int lineHeight = renderer.getLineHeight(NOTOSANS_14_FONT_ID) + 4;
+  const auto lines = renderer.wrappedText(NOTOSANS_14_FONT_ID, text, width, 40);
+  for (int pass = 0, y = 24; pass < 3; ++pass) {
+    for (const auto& line : lines) {
+      if (y + lineHeight > renderer.getScreenHeight() - 24) return;
+      renderer.drawText(NOTOSANS_14_FONT_ID, 24, y, line.c_str());
+      y += lineHeight;
+    }
+  }
+}
+
 // Opens the screen, lets prepare change its state and saves one frame.
 template <typename Screen, typename... Args>
 void shot(const char* name, const std::function<void(Screen&)>& prepare, Args&&... args) {
@@ -134,4 +160,13 @@ int main(int argc, char** argv) {
   shot<ReadingBookActivity>("reading-book-new", nullptr, "a0000000000000000000000000000006", "Momo");
   shot<FlashcardStatsActivity>("flashcards", nullptr);
   shot<TextSettingsActivity>("text-settings", nullptr, nullptr, TextSettingsActivity::Tab::Style);
+  if (gpio.touch) {
+    drawBookPage();
+    Frontlight.setOn(false);
+    shot<FrontlightPanelActivity>("light-panel-off", nullptr);
+    Frontlight.setOn(true);
+    // The keypad opens over the panel.
+    shot<FrontlightPanelActivity>("light-panel", nullptr);
+    shot<EpubReaderPercentSelectionActivity>("light-panel-keypad", nullptr, 45, StrId::STR_BRIGHTNESS);
+  }
 }

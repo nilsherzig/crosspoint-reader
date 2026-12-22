@@ -31,9 +31,10 @@ constexpr int kLargeStep = 10;
 
 EpubReaderPercentSelectionActivity::EpubReaderPercentSelectionActivity(GfxRenderer& renderer,
                                                                        MappedInputManager& mappedInput,
-                                                                       const int initialPercent)
+                                                                       const int initialPercent, const StrId title)
     : Activity("EpubReaderPercentSelection", renderer, mappedInput),
       UiAppHost(renderer),
+      title(title),
       percent(std::clamp(initialPercent, 0, 100)) {}
 
 void EpubReaderPercentSelectionActivity::onEnter() {
@@ -200,7 +201,7 @@ void EpubReaderPercentSelectionActivity::buildPercentScreen(UiScreen& screen) {
   snprintf(keypadHint, sizeof(keypadHint), tr(STR_HOLD_FOR_PERCENT_KEYPAD), tr(STR_SELECT));
 
   UiSliderDialogSpec spec;
-  spec.title = tr(STR_GO_TO_PERCENT);
+  spec.title = I18N.get(title);
   spec.readout = readout;
   spec.value = percent;
   spec.max = 100;
@@ -226,7 +227,7 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
   snprintf(readout, sizeof(readout), "%d%%", percent);
   uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, NOTOSANS_18_FONT_ID);
 
-  auto& dialogProps = sliderDialogChrome(screen, tr(STR_GO_TO_PERCENT), readout);
+  auto& dialogProps = sliderDialogChrome(screen, I18N.get(title), readout);
 
   const int16_t width =
       fui::clampI16(std::min<int>(bounds.width * 3 / 4, bounds.width - metrics.optionPopupDialogSideMargin * 2));

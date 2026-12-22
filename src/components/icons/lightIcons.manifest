@@ -1,0 +1,8 @@
+# Manifest for src/components/icons/lightIcons.h — regenerate with:
+#   python3 <freeink-sdk>/libs/assets/Icons/tools/gen_icons.py \
+#     --manifest src/components/icons/lightIcons.manifest \
+#     --svgdir <freeink-sdk>/libs/assets/Icons/lucide/icons \
+#     --sizes 24,32 --out src/components/icons/lightIcons.h
+# then run ./bin/clang-format-fix -g.
+lightbulb = lightbulb
+thermometer = thermometer

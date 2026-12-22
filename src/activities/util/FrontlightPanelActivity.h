@@ -1,5 +1,8 @@
 #pragma once
 
+#include <HalMemory.h>
+#include <I18n.h>
+
 #include "CrossPointSettings.h"
 #include "activities/Activity.h"
 #include "components/UiAppHost.h"
@@ -7,11 +10,11 @@
 
 // Top-anchored control center opened by a top-edge down-swipe, a status-bar tap,
 // or a button bound to "Control Center" (iOS Control Center style): a grabber,
-// the frontlight brightness/warmth sliders (on boards with a light), and a row
-// of quick-setting icons — night mode, ghost-cleanup refresh, reading
-// orientation, reader touch controls, and Bluetooth. Enabled toggles have filled
-// rounded squares; all other controls are outlined. The grabber sits
-// along the panel's bottom edge, the edge the sheet is dragged from.
+// and a grid of equal quick-setting tiles — frontlight brightness and warmth (on
+// boards with a light; a tap opens the percent keypad), light on/off, night mode, ghost-cleanup refresh, reading
+// orientation, reader touch controls, and Bluetooth. Enabled toggles have filled rounded squares; all other controls
+// are outlined. The grabber sits along the panel's bottom edge, the edge the
+// sheet is dragged from.
 class FrontlightPanelActivity final : public Activity, private UiAppHost {
   ButtonNavigator buttonNavigator;
 
@@ -27,36 +30,38 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
   // touched-by-the-user flag: onExit() must not persist a mirror that never
   // reflected user intent in the first place.
   bool lightOnChanged = false;
-  bool draggingSlider = false;
   // The touch tile toggles SETTINGS.touchReaderControls between off and this
   // remembered mode, so a Swipe or Inverted Tap user gets their mode back
   // rather than the Tap default. Seeded from the setting in onEnter().
   uint8_t touchModeRestore = CrossPointSettings::TOUCH_READER_ON;
   int panelBottom = 0;
 
-  // Quick settings, left to right: night mode, refresh, orientation, touch, Bluetooth.
-  static constexpr int kTileCount = 5;
+  // Tile ids: 0 night mode, 1 refresh, 2 orientation, 3 touch, 4 Bluetooth, then
+  // the light's. listTiles() gives the order on screen.
+  static constexpr int kLampTile = 5;
+  static constexpr int kBrightnessTile = 6;
+  static constexpr int kWarmthTile = 7;
+  static constexpr int kTileCount = 8;
 
-  // SliderRowProps embeds a StyleSet, so keep it off the render stack.
-  freeink::ui::SliderRowProps rowProps;
+  // The frame under the percent keypad. The panel draws only its own sheet, so
+  // it needs this to clear the part of the keypad that reaches below it.
+  HalMemory::PsramBuffer frameUnderKeypad;
 
   static void panelScreen(UiScreen& screen, void* user);
-  static void onBrightnessEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onWarmthEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onToggleEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onBrightnessStepEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onWarmthStepEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onTileEvent(const freeink::ui::ActionEvent& event, void* user);
 
   void buildPanelScreen(UiScreen& screen);
-  // One slider row: a caption line (name + live percentage) above
-  // [-] [draggable 1-bit capsule] [+], plus a lamp on/off button after the +
-  // when showToggle is set (the brightness row).
-  void addSliderRow(UiScreen& screen, const char* label, uint8_t value, freeink::ui::ActionId sliderAction,
-                    freeink::ui::ActionId stepAction, bool showToggle);
+  // The tiles this board shows, in order. Returns their number.
+  int listTiles(uint8_t (&ids)[kTileCount]) const;
+  // An icon beside the percentage, or "Off".
+  static void drawValueTile(UiScreen& screen, freeink::ui::Rect tile, freeink::ui::BitmapRef icon, uint8_t percent,
+                            bool on);
+  void readLight();
+  void openKeypad(StrId title, uint8_t value, void (FrontlightPanelActivity::*apply)(int));
   int computePanelBottom() const;
   void adjustBrightness(int delta);
-  void adjustWarmth(int delta);
+  void applyBrightness(int percent);
+  void applyWarmth(int percent);
   void toggleLight();
   void runTile(int idx);
   // Copy the panel's live brightness/warmth/lightOn into SETTINGS and save if
