@@ -2,8 +2,8 @@ name: Release X4 Classic simple image
 
 # Started by hand only. Builds the X4 Classic simple image from the tag of the
 # release that matches the version in platformio.ini on the chosen ref, and
-# attaches it to that release as crosspoint-<version>-x4c-simple.bin. The
-# device's OTA check finds the asset only while that release is the latest one.
+# attaches it to that release as crosspoint-<version>-x4c-simple.bin, where the
+# device's OTA check finds it.
 
 on:
   workflow_dispatch:

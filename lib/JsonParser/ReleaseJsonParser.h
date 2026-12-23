@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 
+// Reads one release object, or a list of them. In a list the getters describe the
+// release being read; releaseComplete() is true from its end until the next starts.
 class ReleaseJsonParser {
  public:
   ReleaseJsonParser();
@@ -18,6 +20,8 @@ class ReleaseJsonParser {
   // Release-asset filename to match (default "firmware.bin").
   void setFirmwareAssetName(const char* name);
 
+  bool releaseComplete() const;
+  bool isPrerelease() const;
   bool foundTag() const;
   bool foundFirmware() const;
   const char* getTagName() const;
@@ -34,6 +38,7 @@ class ReleaseJsonParser {
   enum class LastKey : uint8_t {
     NONE,
     TAG_NAME,
+    PRERELEASE,
     ASSETS,
     ASSET_NAME,
     ASSET_URL,
@@ -50,6 +55,7 @@ class ReleaseJsonParser {
   static void sOnArrayStart(void* ctx);
   static void sOnArrayEnd(void* ctx);
 
+  void clearRelease();
   void commitAsset();
 
   StreamingJsonParser parser;
@@ -62,6 +68,8 @@ class ReleaseJsonParser {
   char tagName[32];
   char firmwareUrl[512];
   size_t firmwareSize;
+  bool complete;
+  bool prerelease;
   bool tagFound;
   bool firmwareFound;
 

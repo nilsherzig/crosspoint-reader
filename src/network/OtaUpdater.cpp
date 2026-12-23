@@ -7,7 +7,6 @@
 #include "HttpDownloader.h"
 #include <Logging.h>
 #include <Memory.h>
-#include <ReleaseJsonParser.h>
 #include <esp_ota_ops.h>
 // clang-format on
 
@@ -17,27 +16,24 @@
 
 #include "FirmwareBoardTag.h"
 #include "FirmwareFlasher.h"
+#include "OtaReleasePicker.h"
 
 namespace {
-constexpr char latestReleaseUrl[] = "https://api.github.com/repos/nilsherzig/crosspoint-reader/releases/latest";
+constexpr size_t RELEASES_PER_PAGE = 10;
+// Bounds the search for a board that no release carries an image for.
+constexpr int MAX_RELEASE_PAGES = 20;
+constexpr char releasesUrlFormat[] =
+    "https://api.github.com/repos/nilsherzig/crosspoint-reader/releases?per_page=%u&page=%d";
 }  // namespace
 
 OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
   LOG_DBG("OTA", "Checking for update (current: %s)", CROSSPOINT_VERSION);
 
-  // Stream the ~32KB release JSON straight into the parser as it arrives.
+  // Stream each page (~60KB) straight into the parser as it arrives.
   // Buffering the whole body in a std::string would add a growing allocation
   // on top of the TLS session's heap during the fetch; with -fno-exceptions an
   // OOM there aborts. fetchUrl handles the verified-https GET, redirects, and
   // User-Agent (see HttpDownloader).
-  // Heap-allocated: the parser embeds a 2 KB JSON token buffer.
-  auto releaseParserPtr = makeUniqueNoThrow<ReleaseJsonParser>();
-  if (!releaseParserPtr) {
-    LOG_ERR("OTA", "OOM: release parser");
-    return OOM_ERROR;
-  }
-  ReleaseJsonParser& releaseParser = *releaseParserPtr;
-  releaseParser.setFirmwareAssetName("");
   // Each board updates from crosspoint-<version>-<device>.bin. The combined
   // C3 image uses x3-x4; other asset suffixes match their firmware board tag.
   const bool isX4 = board_tag::boardNameLen() == 2 && memcmp(board_tag::boardName(), "x4", 2) == 0;
@@ -46,43 +42,42 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
     snprintf(assetSuffix, sizeof(assetSuffix), "-%.*s", static_cast<int>(board_tag::boardNameLen()),
              board_tag::boardName());
   }
-  char assetName[48] = {};
-  bool assetNameSet = false;
-  const bool ok = HttpDownloader::fetchUrl(latestReleaseUrl, [&](const uint8_t* data, size_t len) {
-    size_t offset = 0;
-    while (!assetNameSet && offset < len) {
-      releaseParser.feed(reinterpret_cast<const char*>(data + offset), 1);
-      offset++;
-      if (releaseParser.foundTag()) {
-        snprintf(assetName, sizeof(assetName), "crosspoint-%s%s.bin", releaseParser.getTagName(), assetSuffix);
-        releaseParser.setFirmwareAssetName(assetName);
-        assetNameSet = true;
-      }
+  // Heap-allocated: the parser embeds a 2 KB JSON token buffer.
+  auto picker = makeUniqueNoThrow<OtaReleasePicker>(assetSuffix);
+  if (!picker) {
+    LOG_ERR("OTA", "OOM: release parser");
+    return OOM_ERROR;
+  }
+
+  // GitHub lists new releases first, so the first page with a match has the
+  // newest one. A page that is not full is the last.
+  for (int page = 1; page <= MAX_RELEASE_PAGES; page++) {
+    char url[sizeof(releasesUrlFormat) + 16];
+    snprintf(url, sizeof(url), releasesUrlFormat, static_cast<unsigned>(RELEASES_PER_PAGE), page);
+    picker->startPage();
+    const bool ok = HttpDownloader::fetchUrl(url, [&](const uint8_t* data, size_t len) {
+      picker->feed(reinterpret_cast<const char*>(data), len);
+      return true;
+    });
+    if (!ok) {
+      LOG_ERR("OTA", "Release check fetch failed (page %d)", page);
+      return HTTP_ERROR;
     }
-    if (offset < len) releaseParser.feed(reinterpret_cast<const char*>(data + offset), len - offset);
-    return true;
-  });
-  if (!ok) {
-    LOG_ERR("OTA", "Release check fetch failed");
-    return HTTP_ERROR;
+    if (page == 1 && picker->releasesInPage() == 0) {
+      LOG_ERR("OTA", "No releases in release JSON");
+      return JSON_PARSE_ERROR;
+    }
+    if (picker->found() || picker->releasesInPage() < RELEASES_PER_PAGE) break;
   }
 
-  LOG_DBG("OTA", "Parser results: tag=%s firmware=%s", releaseParser.foundTag() ? "yes" : "no",
-          releaseParser.foundFirmware() ? "yes" : "no");
-
-  if (!releaseParser.foundTag()) {
-    LOG_ERR("OTA", "No tag_name in release JSON");
-    return JSON_PARSE_ERROR;
-  }
-
-  if (!releaseParser.foundFirmware()) {
-    LOG_INF("OTA", "No %s asset in latest release", assetName);
+  if (!picker->found()) {
+    LOG_INF("OTA", "No release with a %s asset", assetSuffix);
     return NO_UPDATE;
   }
 
-  latestVersion = releaseParser.getTagName();
-  otaUrl = releaseParser.getFirmwareUrl();
-  otaSize = releaseParser.getFirmwareSize();
+  latestVersion = picker->getTag();
+  otaUrl = picker->getUrl();
+  otaSize = picker->getSize();
   totalSize = otaSize;
   updateAvailable = true;
 

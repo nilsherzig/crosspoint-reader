@@ -2,9 +2,12 @@
 
 ### How the device finds an update
 
-`src/network/OtaUpdater.cpp` asks GitHub for the latest release of
-`nilsherzig/crosspoint-reader` and looks for the asset
-`crosspoint-<tag>-x4pro.bin`. The update is offered only when the first three
+`src/network/OtaUpdater.cpp` reads the release list of
+`nilsherzig/crosspoint-reader`, ten releases at a time with the newest first. It
+takes the highest version that has an image for the device,
+`crosspoint-<tag>-x4pro.bin` on the X4 Pro, and stops at the first page with a
+match. A release without that asset is passed over, so each device finds its own
+last update. The update is offered only when the first three
 numbers of the tag are higher than the numbers of the installed version. A
 development build reports `<version>-<branch>-<sha>`, so it compares as
 `<version>`.
@@ -14,7 +17,7 @@ Three things follow:
 - Each release needs a higher `version` in `platformio.ini` than the last one.
 - The tag is the plain version, for example `2.0.2`. A `v` prefix breaks the
   asset name the device looks for.
-- Publish a normal release. GitHub's "latest" skips drafts and prereleases.
+- Publish a normal release. The device skips prereleases and cannot see drafts.
 
 ### Release steps
 
@@ -40,10 +43,10 @@ installs the update on the device from Settings → System and checks the result
 ### X4 Classic simple build
 
 The X4 Classic runs the simple build (`x4c-simple`). Its board tag is
-`x4c-simple`, so its OTA check looks for `crosspoint-<tag>-x4c-simple.bin` in
-the latest release, and the update paths reject a full `x4c` image. A normal
-release does not contain that asset, so the device sees no update and keeps its
-firmware.
+`x4c-simple`, so its OTA check looks for `crosspoint-<tag>-x4c-simple.bin`, and
+the update paths reject a full `x4c` image. A normal release does not contain
+that asset, so the device passes it over and finds the last release that does.
+Versions up to 2.0.14 check only the latest release.
 
 Build the image only when the X4 Classic needs a remote update:
 
@@ -51,8 +54,8 @@ Build the image only when the X4 Classic needs a remote update:
 2. `gh workflow run release-x4c-simple.yml --ref develop`. The workflow checks
    out the release tag, builds `x4c-simple-gh_release`, and attaches
    `crosspoint-<version>-x4c-simple.bin` to that release.
-3. On the X4 Classic, Settings → System → update. The offer appears only while
-   that release is the latest and its version is higher than the installed one.
+3. On the X4 Classic, Settings → System → update. The offer appears when that
+   version is higher than the installed one, also after newer X4 Pro releases.
 
 For the first install, or when OTA is not possible, flash over USB:
 `pio run -e x4c-simple-gh_release -t upload`.

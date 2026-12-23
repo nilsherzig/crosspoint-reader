@@ -30,18 +30,26 @@ void ReleaseJsonParser::reset() {
   lastKey = LastKey::NONE;
   depth = 0;
   assetDepth = 0;
-  tagName[0] = '\0';
-  firmwareUrl[0] = '\0';
-  firmwareSize = 0;
-  tagFound = false;
-  firmwareFound = false;
+  clearRelease();
   currentAssetName[0] = '\0';
   currentAssetUrl[0] = '\0';
   currentAssetSize = 0;
 }
 
+void ReleaseJsonParser::clearRelease() {
+  complete = false;
+  prerelease = false;
+  tagName[0] = '\0';
+  firmwareUrl[0] = '\0';
+  firmwareSize = 0;
+  tagFound = false;
+  firmwareFound = false;
+}
+
 void ReleaseJsonParser::feed(const char* data, size_t len) { parser.feed(data, len); }
 
+bool ReleaseJsonParser::releaseComplete() const { return complete; }
+bool ReleaseJsonParser::isPrerelease() const { return prerelease; }
 bool ReleaseJsonParser::foundTag() const { return tagFound; }
 bool ReleaseJsonParser::foundFirmware() const { return firmwareFound; }
 const char* ReleaseJsonParser::getTagName() const { return tagName; }
@@ -69,6 +77,8 @@ void ReleaseJsonParser::sOnKey(void* ctx, const char* key, size_t len) {
       if (self->depth == 1) {
         if (len == 8 && memcmp(key, "tag_name", 8) == 0)
           self->lastKey = LastKey::TAG_NAME;
+        else if (len == 10 && memcmp(key, "prerelease", 10) == 0)
+          self->lastKey = LastKey::PRERELEASE;
         else if (len == 6 && memcmp(key, "assets", 6) == 0)
           self->lastKey = LastKey::ASSETS;
         else
@@ -125,8 +135,11 @@ void ReleaseJsonParser::sOnNumber(void* ctx, const char* value, size_t /*len*/) 
   self->lastKey = LastKey::NONE;
 }
 
-void ReleaseJsonParser::sOnBool(void* ctx, bool /*value*/) {
-  static_cast<ReleaseJsonParser*>(ctx)->lastKey = LastKey::NONE;
+void ReleaseJsonParser::sOnBool(void* ctx, bool value) {
+  auto* self = static_cast<ReleaseJsonParser*>(ctx);
+
+  if (self->lastKey == LastKey::PRERELEASE) self->prerelease = value;
+  self->lastKey = LastKey::NONE;
 }
 
 void ReleaseJsonParser::sOnNull(void* ctx) { static_cast<ReleaseJsonParser*>(ctx)->lastKey = LastKey::NONE; }
@@ -136,6 +149,7 @@ void ReleaseJsonParser::sOnObjectStart(void* ctx) {
 
   switch (self->position) {
     case Position::TOP_LEVEL:
+      if (self->depth == 0) self->clearRelease();
       self->depth++;
       self->lastKey = LastKey::NONE;
       break;
@@ -159,7 +173,7 @@ void ReleaseJsonParser::sOnObjectEnd(void* ctx) {
 
   switch (self->position) {
     case Position::TOP_LEVEL:
-      if (self->depth > 0) self->depth--;
+      if (self->depth > 0 && --self->depth == 0) self->complete = true;
       break;
     case Position::IN_ASSET_OBJECT:
       self->assetDepth--;
@@ -181,7 +195,7 @@ void ReleaseJsonParser::sOnArrayStart(void* ctx) {
     case Position::TOP_LEVEL:
       if (self->lastKey == LastKey::ASSETS && self->depth == 1) {
         self->position = Position::IN_ASSETS_ARRAY;
-      } else {
+      } else if (self->depth > 0) {  // depth 0: the array around a release list
         self->depth++;
       }
       self->lastKey = LastKey::NONE;
